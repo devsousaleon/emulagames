@@ -161,7 +161,7 @@ export function createGameSessions(
     runtime.start(plan, {
       failed(message, code) {
         const access = platform === 'pc' && (code === 'EACCES' || code === 'EPERM' || code === 'UNKNOWN')
-          ? ' Se o jogo exige elevação, abra a Estação Play como administrador.' : '';
+          ? ' Se o jogo exige elevação, abra o EmulaGames como administrador.' : '';
         endSession(tracked, 'Não foi possível abrir ' + application + '. ' + message + access);
       },
       exited(code, signal) {

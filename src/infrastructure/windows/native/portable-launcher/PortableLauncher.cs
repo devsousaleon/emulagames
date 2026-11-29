@@ -10,8 +10,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
-[assembly: AssemblyProduct("Estação Play")]
-[assembly: AssemblyTitle("Estação Play")]
+[assembly: AssemblyProduct("EmulaGames")]
+[assembly: AssemblyTitle("EmulaGames")]
 
 internal static class PortableLauncher
 {
@@ -32,23 +32,23 @@ internal static class PortableLauncher
         private readonly Stopwatch elapsed = Stopwatch.StartNew();
         private readonly Font heading = new Font("Segoe UI", 20, FontStyle.Bold);
         private readonly Font details = new Font("Segoe UI", 10);
-        private volatile Step step = new Step(1, "Preparando Estação Play");
+        private volatile Step step = new Step(1, "Preparando o EmulaGames");
         private readonly string progressFile;
         private bool canClose;
 
         public StartupWindow(string progressFile)
         {
             this.progressFile = progressFile;
-            Text = "Estação Play — Carregando";
+            Text = "EmulaGames — Carregando";
             ClientSize = new Size(510, 300);
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.FixedSingle;
             ControlBox = false;
             DoubleBuffered = true;
             BackColor = Color.FromArgb(17, 19, 28);
-            using (Stream image = OpenResource("EstacaoPlay.Controller"))
+            using (Stream image = OpenResource("EmulaGames.Controller"))
             using (var original = new Bitmap(image)) controller = new Bitmap(original);
-            using (Stream icon = OpenResource("EstacaoPlay.Icon"))
+            using (Stream icon = OpenResource("EmulaGames.Icon"))
             using (var original = new Icon(icon)) applicationIcon = (Icon)original.Clone();
             Icon = applicationIcon;
             animation = new System.Windows.Forms.Timer { Interval = 40 };
@@ -116,7 +116,7 @@ internal static class PortableLauncher
             using (var track = new SolidBrush(Color.FromArgb(48, 45, 66)))
             using (var progress = new SolidBrush(Color.FromArgb(189, 164, 255)))
             {
-                canvas.DrawString("Estação Play", heading, bright, new PointF(255, 144), centered);
+                canvas.DrawString("EmulaGames", heading, bright, new PointF(255, 144), centered);
                 canvas.DrawString(current.Label, details, muted, new PointF(255, 190), centered);
                 canvas.FillRectangle(track, 95, 225, 320, 8);
                 canvas.FillRectangle(progress, 95, 225, 320 * current.Percent / 100f, 8);
@@ -144,7 +144,7 @@ internal static class PortableLauncher
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         string temp = Path.GetFullPath(Path.GetTempPath());
-        string directory = Path.Combine(temp, "EstacaoPlay-" + Guid.NewGuid().ToString("N"));
+        string directory = Path.Combine(temp, "EmulaGames-" + Guid.NewGuid().ToString("N"));
         string progress = Path.Combine(directory, "startup.txt");
         int result = 1;
         using (var splash = new StartupWindow(progress))
@@ -156,7 +156,7 @@ internal static class PortableLauncher
                 }
                 catch (Exception error)
                 {
-                    MessageBox.Show(error.Message, "Estação Play", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    MessageBox.Show(error.Message, "EmulaGames", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
                 finally { splash.Complete(); }
             };
@@ -173,7 +173,7 @@ internal static class PortableLauncher
     private static Stream OpenResource(string name)
     {
         Stream stream = Package.GetManifestResourceStream(name);
-        if (stream == null) throw new InvalidOperationException("O pacote da Estação Play está indisponível.");
+        if (stream == null) throw new InvalidOperationException("O pacote do EmulaGames está indisponível.");
         return stream;
     }
 
@@ -181,7 +181,7 @@ internal static class PortableLauncher
     {
         Directory.CreateDirectory(directory);
         string archive = Path.Combine(directory, "runtime.zip");
-        using (Stream resource = OpenResource("EstacaoPlay.Runtime"))
+        using (Stream resource = OpenResource("EmulaGames.Runtime"))
         using (FileStream output = File.Create(archive))
         {
             CopyProgress(resource, output, resource.Length, 0, resource.Length, 2, 21,
@@ -214,12 +214,12 @@ internal static class PortableLauncher
             }
         }
         File.Delete(archive);
-        var start = new ProcessStartInfo(Path.Combine(runtime, "EstacaoPlay.exe"))
+        var start = new ProcessStartInfo(Path.Combine(runtime, "EmulaGames.exe"))
         {
             WorkingDirectory = runtime,
             UseShellExecute = false
         };
-        start.EnvironmentVariables["ESTACAO_STARTUP_PROGRESS"] = progressFile;
+        start.EnvironmentVariables["EMULAGAMES_STARTUP_PROGRESS"] = progressFile;
         splash.Report(49, "Inicializando Chromium");
         using (Process app = Process.Start(start))
         {
@@ -254,7 +254,7 @@ internal static class PortableLauncher
         var parent = Directory.GetParent(directory);
         if (parent == null ||
             !String.Equals(parent.FullName.TrimEnd('\\'), temp.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase) ||
-            !Path.GetFileName(directory).StartsWith("EstacaoPlay-", StringComparison.Ordinal) ||
+            !Path.GetFileName(directory).StartsWith("EmulaGames-", StringComparison.Ordinal) ||
             !Directory.Exists(directory) ||
             (File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0) return;
 

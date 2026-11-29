@@ -59,7 +59,7 @@ export function App() {
         <div className="topbar-actions"><span className="topbar-mode">{desktop ? 'Windows' : 'Prévia Web'}</span>{refreshButton}</div>
       </header>}
       <div className={'content' + (page === 'session' ? ' session-content' : '')}>
-        {!desktop && <div className="notice" role="status">A interface Web pode ser visualizada no navegador. Abra a Estação Play no Windows para acessar seus emuladores.</div>}
+        {!desktop && <div className="notice" role="status">A interface Web pode ser visualizada no navegador. Abra o EmulaGames no Windows para acessar seus emuladores.</div>}
         {notice && <div className="notice error" role="alert">{notice}</div>}
         {page === 'home' && <HomePage state={state} ready={ready} disabled={disabled} goToLibrary={goToLibrary} openSettings={openSettings} launch={launch} choose={choose}/>}
         {page === 'library' && <LibraryPage state={state} filter={filter} setFilter={setFilter} disabled={disabled}

@@ -14,7 +14,8 @@ const root = await realpath(fileURLToPath(new URL('../', import.meta.url)));
 const buildDirectory = join(root, 'build-app');
 const releaseDirectory = join(root, 'dist');
 const brand = join(root, 'src/presentation/renderer/assets/brand');
-const executable = 'EstacaoPlay.exe';
+const { productName } = require('../package.json');
+const executable = productName + '.exe';
 
 function createPortable(runtime, archive, launcher) {
   const windows = process.env.SystemRoot ?? 'C:/Windows';
@@ -22,9 +23,9 @@ function createPortable(runtime, archive, launcher) {
   execFileSync(powershell, [
     '-NoProfile', '-NonInteractive', '-Command',
     'Add-Type -AssemblyName System.IO.Compression.FileSystem; ' +
-      '[IO.Compression.ZipFile]::CreateFromDirectory($env:ESTACAO_RUNTIME, $env:ESTACAO_ARCHIVE)',
+      '[IO.Compression.ZipFile]::CreateFromDirectory($env:EMULAGAMES_RUNTIME, $env:EMULAGAMES_ARCHIVE)',
   ], {
-    env: { ...process.env, ESTACAO_RUNTIME: runtime, ESTACAO_ARCHIVE: archive },
+    env: { ...process.env, EMULAGAMES_RUNTIME: runtime, EMULAGAMES_ARCHIVE: archive },
     stdio: 'inherit',
     windowsHide: true,
   });
@@ -35,9 +36,9 @@ function createPortable(runtime, archive, launcher) {
     '/r:System.IO.Compression.dll', '/r:System.IO.Compression.FileSystem.dll',
     '/r:System.Drawing.dll', '/r:System.Windows.Forms.dll',
     '/win32icon:' + join(brand, 'controller.ico'),
-    '/resource:' + join(brand, 'controller.ico') + ',EstacaoPlay.Icon',
-    '/resource:' + join(brand, 'controller.png') + ',EstacaoPlay.Controller',
-    '/resource:' + archive + ',EstacaoPlay.Runtime', '/out:' + launcher,
+    '/resource:' + join(brand, 'controller.ico') + ',EmulaGames.Icon',
+    '/resource:' + join(brand, 'controller.png') + ',EmulaGames.Controller',
+    '/resource:' + archive + ',EmulaGames.Runtime', '/out:' + launcher,
     join(root, 'src/infrastructure/windows/native/portable-launcher/PortableLauncher.cs'),
   ], { stdio: 'inherit', windowsHide: true });
 }
@@ -67,13 +68,13 @@ try {
     targets: Platform.WINDOWS.createTarget(['dir'], Arch.x64),
     publish: 'never',
     config: {
-      appId: 'local.estacaoplay.desktop',
+      appId: 'local.emulagames.desktop',
       directories: { output: packaged },
       npmRebuild: false,
       electronDist: dirname(require('electron')),
       files: ['build-app/desktop/**/*', '!build-app/desktop/window-bridge.exe'],
       extraResources: [{ from: 'build-app/desktop/window-bridge.exe', to: 'window-bridge.exe' }],
-      win: { executableName: 'EstacaoPlay', icon: join(brand, 'controller.ico'), signExecutable: false },
+      win: { executableName: productName, icon: join(brand, 'controller.ico'), signExecutable: false },
     },
   });
   const runtime = join(packaged, 'win-unpacked');

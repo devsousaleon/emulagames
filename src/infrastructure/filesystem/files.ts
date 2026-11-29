@@ -24,7 +24,7 @@ export async function readOptional(file: string, encoding: BufferEncoding) {
 }
 
 export async function writeAtomic(file: string, data: string, encoding: BufferEncoding = 'utf8') {
-  const temporary = file + '.estacao.tmp';
+  const temporary = file + '.emulagames.tmp';
   await writeFile(temporary, data, encoding);
   await rename(temporary, file);
 }

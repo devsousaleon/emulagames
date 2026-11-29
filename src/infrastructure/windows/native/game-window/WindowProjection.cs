@@ -67,7 +67,7 @@ internal sealed partial class WindowBridge
     {
         surfaceProcedure = SurfaceMessage;
         var windowClass = new WindowClass {
-            Name = "EstacaoPlayGameSurface", Procedure = surfaceProcedure, Instance = GetModuleHandle(null),
+            Name = "EmulaGamesGameSurface", Procedure = surfaceProcedure, Instance = GetModuleHandle(null),
             Cursor = LoadCursor(IntPtr.Zero, new IntPtr(32512)), Background = GetStockObject(4)
         };
         if (RegisterClass(ref windowClass) == 0) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());

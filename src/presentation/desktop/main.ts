@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, Menu } from 'electron';
+import { existsSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -17,7 +18,7 @@ async function startApp() {
   const userData = app.getPath('userData');
   const viewPath = join(__dirname, 'index.html');
   const controllerIcon = join(__dirname, 'controller.ico');
-  const portableProgress = process.env.ESTACAO_STARTUP_PROGRESS;
+  const portableProgress = process.env.EMULAGAMES_STARTUP_PROGRESS;
   let progressWrites = Promise.resolve();
   let progress: StartupProgress = { percent: 45, label: 'Inicializando Chromium' };
   let allowClose = false;
@@ -45,7 +46,7 @@ async function startApp() {
 
   Menu.setApplicationMenu(null);
   const window = new BrowserWindow({
-    title: 'Estação Play',
+    title: 'EmulaGames',
     icon: controllerIcon,
     width: 1350,
     height: 900,
@@ -78,7 +79,7 @@ async function startApp() {
       const answer = await dialog.showMessageBox(window, {
         type: 'question',
         message: 'Existe uma sessão em andamento.',
-        detail: 'Você pode manter a Estação Play aberta ou continuar na janela original.',
+        detail: 'Você pode manter o EmulaGames aberto ou continuar na janela original.',
         buttons: ['Voltar', 'Continuar na janela original'],
         cancelId: 0,
         defaultId: 0,
@@ -132,17 +133,21 @@ async function startApp() {
   }
   await library.refresh();
   await painted;
-  startupProgress(100, 'Estação Play pronta', window);
+  startupProgress(100, 'EmulaGames pronto', window);
   if (portableProgress) window.show();
 }
 
-app.setName('Estação Play');
-if (process.env.ARCADE_DATA_DIR && isAbsolute(process.env.ARCADE_DATA_DIR)) {
-  app.setPath('userData', process.env.ARCADE_DATA_DIR);
+app.setName('EmulaGames');
+const customProfile = process.env.ARCADE_DATA_DIR;
+const legacyProfile = join(app.getPath('appData'), 'Estação Play');
+if (customProfile && isAbsolute(customProfile)) {
+  app.setPath('userData', customProfile);
+} else if (existsSync(legacyProfile)) {
+  app.setPath('userData', legacyProfile);
 }
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else app.whenReady().then(startApp).catch(error => {
-  dialog.showErrorBox('Estação Play', error instanceof Error ? error.message : String(error));
+  dialog.showErrorBox('EmulaGames', error instanceof Error ? error.message : String(error));
   app.exit(1);
 });

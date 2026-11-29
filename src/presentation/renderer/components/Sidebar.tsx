@@ -6,7 +6,7 @@ import { Icon } from './Icon';
 function Brand() {
   return <div className="brand">
     <img className="brand-mark" src="./controller.png" alt="" />
-    <div><strong>Estação Play</strong><small>Biblioteca de jogos</small></div>
+    <div><strong>EmulaGames</strong><small>Biblioteca de jogos</small></div>
   </div>;
 }
 
