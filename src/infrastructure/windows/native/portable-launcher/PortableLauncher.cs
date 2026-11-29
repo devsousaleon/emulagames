@@ -1,0 +1,272 @@
+using System;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.IO;
+using System.IO.Compression;
+using System.Reflection;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+[assembly: AssemblyProduct("Estação Play")]
+[assembly: AssemblyTitle("Estação Play")]
+
+internal static class PortableLauncher
+{
+    private static readonly Assembly Package = Assembly.GetExecutingAssembly();
+
+    private sealed class Step
+    {
+        public readonly int Percent;
+        public readonly string Label;
+        public Step(int percent, string label) { Percent = percent; Label = label; }
+    }
+
+    private sealed class StartupWindow : Form
+    {
+        private readonly Bitmap controller;
+        private readonly Icon applicationIcon;
+        private readonly System.Windows.Forms.Timer animation;
+        private readonly Stopwatch elapsed = Stopwatch.StartNew();
+        private readonly Font heading = new Font("Segoe UI", 20, FontStyle.Bold);
+        private readonly Font details = new Font("Segoe UI", 10);
+        private volatile Step step = new Step(1, "Preparando Estação Play");
+        private readonly string progressFile;
+        private bool canClose;
+
+        public StartupWindow(string progressFile)
+        {
+            this.progressFile = progressFile;
+            Text = "Estação Play — Carregando";
+            ClientSize = new Size(510, 300);
+            StartPosition = FormStartPosition.CenterScreen;
+            FormBorderStyle = FormBorderStyle.FixedSingle;
+            ControlBox = false;
+            DoubleBuffered = true;
+            BackColor = Color.FromArgb(17, 19, 28);
+            using (Stream image = OpenResource("EstacaoPlay.Controller"))
+            using (var original = new Bitmap(image)) controller = new Bitmap(original);
+            using (Stream icon = OpenResource("EstacaoPlay.Icon"))
+            using (var original = new Icon(icon)) applicationIcon = (Icon)original.Clone();
+            Icon = applicationIcon;
+            animation = new System.Windows.Forms.Timer { Interval = 40 };
+            animation.Tick += delegate {
+                ReadDesktopProgress();
+                Invalidate();
+            };
+            animation.Start();
+        }
+
+        public void Report(int percent, string label)
+        {
+            step = new Step(percent, label);
+        }
+
+        public void Complete()
+        {
+            animation.Stop();
+            canClose = true;
+            Close();
+        }
+
+        private void ReadDesktopProgress()
+        {
+            if (step.Percent < 49 || !File.Exists(progressFile)) return;
+            try
+            {
+                string[] lines = File.ReadAllLines(progressFile, Encoding.UTF8);
+                int percent;
+                if (lines.Length < 2 || !Int32.TryParse(lines[0], out percent) ||
+                    percent < step.Percent || percent > 100) return;
+                Report(percent, lines[1]);
+                if (percent == 100)
+                {
+                    animation.Stop();
+                    Hide();
+                }
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if (!canClose && e.CloseReason == CloseReason.UserClosing) e.Cancel = true;
+            base.OnFormClosing(e);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            Graphics canvas = e.Graphics;
+            canvas.SmoothingMode = SmoothingMode.AntiAlias;
+            canvas.ScaleTransform(ClientSize.Width / 510f, ClientSize.Height / 300f);
+            var transform = canvas.Save();
+            canvas.TranslateTransform(255, 86);
+            canvas.RotateTransform(SystemInformation.IsMenuAnimationEnabled ? elapsed.ElapsedMilliseconds % 2500 * 0.144f : 0);
+            canvas.DrawImage(controller, -35, -35, 70, 70);
+            canvas.Restore(transform);
+
+            Step current = step;
+            using (var centered = new StringFormat { Alignment = StringAlignment.Center })
+            using (var bright = new SolidBrush(Color.FromArgb(244, 239, 255)))
+            using (var muted = new SolidBrush(Color.FromArgb(177, 176, 199)))
+            using (var track = new SolidBrush(Color.FromArgb(48, 45, 66)))
+            using (var progress = new SolidBrush(Color.FromArgb(189, 164, 255)))
+            {
+                canvas.DrawString("Estação Play", heading, bright, new PointF(255, 144), centered);
+                canvas.DrawString(current.Label, details, muted, new PointF(255, 190), centered);
+                canvas.FillRectangle(track, 95, 225, 320, 8);
+                canvas.FillRectangle(progress, 95, 225, 320 * current.Percent / 100f, 8);
+                canvas.DrawString(current.Percent + "%", details, muted, new PointF(255, 244), centered);
+            }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                animation.Dispose();
+                controller.Dispose();
+                applicationIcon.Dispose();
+                heading.Dispose();
+                details.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+    }
+
+    [STAThread]
+    private static int Main()
+    {
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+        string temp = Path.GetFullPath(Path.GetTempPath());
+        string directory = Path.Combine(temp, "EstacaoPlay-" + Guid.NewGuid().ToString("N"));
+        string progress = Path.Combine(directory, "startup.txt");
+        int result = 1;
+        using (var splash = new StartupWindow(progress))
+        {
+            splash.Shown += async delegate {
+                try
+                {
+                    result = await Task.Run(() => Start(directory, progress, splash));
+                }
+                catch (Exception error)
+                {
+                    MessageBox.Show(error.Message, "Estação Play", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+                finally { splash.Complete(); }
+            };
+            try
+            {
+                // Use a thread context so hiding the splash does not stop the message loop.
+                using (var context = new ApplicationContext(splash)) Application.Run(context);
+            }
+            finally { Clean(directory, temp); }
+        }
+        return result;
+    }
+
+    private static Stream OpenResource(string name)
+    {
+        Stream stream = Package.GetManifestResourceStream(name);
+        if (stream == null) throw new InvalidOperationException("O pacote da Estação Play está indisponível.");
+        return stream;
+    }
+
+    private static int Start(string directory, string progressFile, StartupWindow splash)
+    {
+        Directory.CreateDirectory(directory);
+        string archive = Path.Combine(directory, "runtime.zip");
+        using (Stream resource = OpenResource("EstacaoPlay.Runtime"))
+        using (FileStream output = File.Create(archive))
+        {
+            CopyProgress(resource, output, resource.Length, 0, resource.Length, 2, 21,
+                "Preparando arquivos do Chromium", splash);
+        }
+
+        string runtime = Path.Combine(directory, "app");
+        string prefix = runtime + Path.DirectorySeparatorChar;
+        using (ZipArchive zip = ZipFile.OpenRead(archive))
+        {
+            long total = 0;
+            foreach (ZipArchiveEntry entry in zip.Entries) total += entry.Length;
+            long done = 0;
+            foreach (ZipArchiveEntry entry in zip.Entries)
+            {
+                string target = Path.GetFullPath(Path.Combine(runtime, entry.FullName));
+                if (!target.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("O pacote contém um caminho inválido.");
+                if (String.IsNullOrEmpty(entry.Name))
+                {
+                    Directory.CreateDirectory(target);
+                    continue;
+                }
+                Directory.CreateDirectory(Path.GetDirectoryName(target));
+                using (Stream source = entry.Open())
+                using (FileStream output = File.Create(target))
+                    CopyProgress(source, output, entry.Length, done, total, 21, 49,
+                        "Extraindo Chromium e aplicação", splash);
+                done += entry.Length;
+            }
+        }
+        File.Delete(archive);
+        var start = new ProcessStartInfo(Path.Combine(runtime, "EstacaoPlay.exe"))
+        {
+            WorkingDirectory = runtime,
+            UseShellExecute = false
+        };
+        start.EnvironmentVariables["ESTACAO_STARTUP_PROGRESS"] = progressFile;
+        splash.Report(49, "Inicializando Chromium");
+        using (Process app = Process.Start(start))
+        {
+            app.WaitForExit();
+            return app.ExitCode;
+        }
+    }
+
+    private static void CopyProgress(Stream source, Stream target, long size, long done, long total,
+        int start, int end, string label, StartupWindow splash)
+    {
+        byte[] buffer = new byte[128 * 1024];
+        long copied = 0;
+        int last = -1;
+        int count;
+        while ((count = source.Read(buffer, 0, buffer.Length)) != 0)
+        {
+            target.Write(buffer, 0, count);
+            copied += count;
+            int percent = start + (int)((done + copied) * (end - start) / Math.Max(1, total));
+            if (percent != last)
+            {
+                splash.Report(percent, label);
+                last = percent;
+            }
+        }
+        if (copied != size) throw new InvalidDataException("Não foi possível extrair todos os arquivos.");
+    }
+
+    private static void Clean(string directory, string temp)
+    {
+        var parent = Directory.GetParent(directory);
+        if (parent == null ||
+            !String.Equals(parent.FullName.TrimEnd('\\'), temp.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase) ||
+            !Path.GetFileName(directory).StartsWith("EstacaoPlay-", StringComparison.Ordinal) ||
+            !Directory.Exists(directory) ||
+            (File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0) return;
+
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            try
+            {
+                Directory.Delete(directory, true);
+                return;
+            }
+            catch (IOException) { Thread.Sleep(250); }
+            catch (UnauthorizedAccessException) { Thread.Sleep(250); }
+        }
+    }
+}

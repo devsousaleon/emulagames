@@ -1,0 +1,83 @@
+.icon {
+  font-family: "Segoe UI Symbol", "Segoe UI", sans-serif;
+  display: inline-grid;
+  min-width: 1em;
+  place-items: center;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.status-dot { display: inline-block; flex: 0 0 auto; width: 7px; height: 7px; border-radius: 100%; background: #b4a7cc; }
+.status-dot.green { background: var(--green); box-shadow: 0 0 12px #75e6b65a; }
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 7px 12px;
+  white-space: nowrap;
+  border: 1px solid #3d4152;
+  border-radius: 8px;
+  background: #292c3b;
+  color: #f3f0ff;
+  font-size: 12px;
+  font-weight: 650;
+}
+.button:hover:not(:disabled) { background: #373a4c; border-color: #565a72; }
+.button.primary {
+  min-height: 42px;
+  padding-inline: 15px;
+  color: #1a112c;
+  border-color: #c1aaff;
+  background: #c1aaff;
+}
+.button.primary:hover:not(:disabled) { color: #130b22; background: #d3c2ff; border-color: #d3c2ff; }
+.button.quiet { background: #1c1f2a; color: #d5d2e6; border-color: #323548; }
+.button.danger { background: #352330; border-color: #624151; color: #ffccd9; }
+.button.danger:hover:not(:disabled) { background: #482a39; border-color: #895265; }
+
+.section-heading { display: flex; align-items: center; gap: 16px; justify-content: space-between; margin-bottom: 13px; }
+.section-heading h2 { font-size: 20px; letter-spacing: -.035em; }
+
+.snes .system-pill, .game-mark.snes { border-color: #6d4e5f; background: #3d2739; color: #ffd0e6; }
+.pc .system-pill, .game-mark.pc { border-color: #40627d; background: #23394c; color: #b9dfff; }
+
+.page-heading { margin: 2px 0 24px; }
+.page-heading h1 { margin: 0 0 6px; font-size: 33px; letter-spacing: -.055em; }
+.page-heading p { font-size: 13px; }
+.library-panel, .settings-card {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--surface);
+}
+
+input, select {
+  min-height: 36px;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid #393d50;
+  border-radius: 8px;
+  color: #eeeefa;
+  background: #121421;
+  font-size: 13px;
+}
+
+.game-list, .directory-list { padding: 0; margin: 0; list-style: none; }
+
+.game-mark {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 39px;
+  flex: 0 0 auto;
+  border: 1px solid #504369;
+  border-radius: 9px;
+  background: #2c2541;
+  color: #d8c7ff;
+  font-size: 11px;
+  font-weight: 750;
+}
+.game-mark.ps3 { border-color: #345b63; background: #1d353c; color: #a3e9e6; }

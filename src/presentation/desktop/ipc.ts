@@ -1,0 +1,167 @@
+import { dialog, ipcMain } from 'electron';
+import type { BrowserWindow, IpcMainInvokeEvent } from 'electron';
+import { basename, extname, resolve } from 'node:path';
+import type { createGameLibrary } from '../../application/library/game-library';
+import type { createGameSessions } from '../../application/sessions/game-sessions';
+import { isConsole, isPlatform } from '../../domain/games';
+import type { PcGame } from '../../domain/games';
+import { settingKeys } from '../../domain/settings';
+import type { SettingKey } from '../../domain/settings';
+import { isDisplayMode, isMode } from '../../domain/session';
+import type { Viewport } from '../../domain/session';
+import { extensions } from '../../infrastructure/games/consoles/catalog';
+import { planConsoleLaunch } from '../../infrastructure/games/consoles/launch';
+import { findPs3Boot } from '../../infrastructure/games/consoles/ps3/metadata';
+import { isPcExecutable } from '../../infrastructure/games/pc/catalog';
+import { planPcLaunch } from '../../infrastructure/games/pc/launch';
+import type { Snapshot, StartupProgress } from '../../shared/desktop-api';
+
+const snesRomSuggestion = 'C:\\Games\\Super Nintendo\\Roms';
+const pcGameSuggestion = 'C:\\Games';
+
+export function registerDesktopHandlers({
+  window, viewUrl, state, userData, library, sessions, getStartup, publish,
+}: {
+  window: BrowserWindow;
+  viewUrl: string;
+  state: Snapshot;
+  userData: string;
+  library: ReturnType<typeof createGameLibrary>;
+  sessions: ReturnType<typeof createGameSessions>;
+  getStartup: () => StartupProgress;
+  publish: () => void;
+}) {
+  const { refresh, saveSettings } = library;
+
+  function senderAllowed(event: IpcMainInvokeEvent) {
+    return !window.isDestroyed() && event.sender === window.webContents && event.senderFrame?.url === viewUrl;
+  }
+
+  function register(channel: string, callback: (...args: unknown[]) => unknown) {
+    ipcMain.handle('arcade:' + channel, async (event, ...args: unknown[]) => {
+      if (!senderAllowed(event)) throw new Error('Origem da solicitação inválida.');
+      return callback(...args);
+    });
+  }
+
+  function getPcGame(id: unknown) {
+    const game = state.games.find((item): item is PcGame => item.console === 'pc' && item.id === id);
+    if (!game) throw new Error('O jogo de PC não consta na biblioteca atual.');
+    return game;
+  }
+
+  register('get', () => state);
+  register('get-startup', getStartup);
+  register('refresh', refresh);
+  register('pick-setting', async key => {
+    if (typeof key !== 'string' || !settingKeys.some(item => item === key)) throw new Error('Configuração inválida.');
+    const field = key as SettingKey;
+    const folder = field === 'ps2BiosDirectory';
+    const result = await dialog.showOpenDialog(window, {
+      defaultPath: state.settings[field],
+      title: folder ? 'Selecionar pasta da BIOS do PS2' : 'Selecionar executável do emulador',
+      properties: folder ? ['openDirectory'] : ['openFile'],
+      filters: folder ? undefined : [{ name: 'Executável Windows', extensions: ['exe'] }],
+    });
+    if (result.canceled) return;
+    await saveSettings({ ...state.settings, [field]: result.filePaths[0] });
+    await refresh();
+  });
+  register('set-bios', async file => {
+    if (typeof file !== 'string' || !state.bios.some(item => item.file === file)) throw new Error('BIOS indisponível.');
+    await saveSettings({ ...state.settings, ps2BiosFile: file });
+    publish();
+  });
+  register('add-directory', async id => {
+    if (!isPlatform(id)) throw new Error('Plataforma inválida.');
+    const result = await dialog.showOpenDialog(window, {
+      title: id === 'pc' ? 'Selecionar pasta de jogos de PC'
+        : id === 'snes' ? 'Selecionar pasta de ROMs do Super Nintendo' : 'Adicionar pasta de jogos',
+      defaultPath: state.settings.gameDirectories[id][0] ?? (id === 'snes' ? snesRomSuggestion : id === 'pc' ? pcGameSuggestion : undefined),
+      properties: ['openDirectory'],
+    });
+    if (result.canceled) return;
+    const directory = resolve(result.filePaths[0]);
+    const current = state.settings.gameDirectories[id];
+    if (current.some(item => item.toLowerCase() === directory.toLowerCase())) return;
+    const gameDirectories = { ...state.settings.gameDirectories, [id]: id === 'snes' ? [directory] : [...current, directory] };
+    await saveSettings({ ...state.settings, gameDirectories });
+    await refresh();
+  });
+  register('remove-directory', async (id, directory) => {
+    if (!isPlatform(id) || typeof directory !== 'string') throw new Error('Pasta inválida.');
+    const remaining = state.settings.gameDirectories[id].filter(item => item !== directory);
+    await saveSettings({ ...state.settings, gameDirectories: { ...state.settings.gameDirectories, [id]: remaining } });
+    await refresh();
+  });
+  register('choose-pc-executable', async id => {
+    const game = getPcGame(id);
+    const choice = await dialog.showOpenDialog(window, {
+      title: 'Selecionar executável de ' + game.name,
+      defaultPath: game.executable ?? game.path,
+      properties: ['openFile'],
+      filters: [{ name: 'Executáveis Windows', extensions: ['exe'] }],
+    });
+    if (choice.canceled) return;
+    const file = choice.filePaths[0];
+    if (!await isPcExecutable(game.path, file)) {
+      throw new Error('Selecione um arquivo .exe dentro da pasta de ' + game.name + '.');
+    }
+    getPcGame(id);
+    await saveSettings({ ...state.settings, pcExecutables: { ...state.settings.pcExecutables, [game.id]: file } });
+    await refresh();
+  });
+  register('launch-pc', id => {
+    const game = getPcGame(id);
+    return sessions.launch(() => planPcLaunch(game));
+  });
+  register('launch', async (id, mode, gameId) => {
+    if (!isConsole(id) || !isMode(mode)) throw new Error('Modo de inicialização inválido.');
+    const game = state.games.find(item => item.console === id && item.id === gameId);
+    if (mode === 'game' && !game) throw new Error('O jogo não consta na biblioteca atual.');
+    await sessions.launch(() => planConsoleLaunch(state.settings, userData, id, mode, game?.path, game?.name));
+  });
+  register('choose-game', async (id, directory) => {
+    if (!isConsole(id) || typeof directory !== 'boolean' || (id !== 'ps3' && directory)) throw new Error('Escolha inválida.');
+    const result = await dialog.showOpenDialog(window, {
+      title: directory ? 'Selecionar pasta de um jogo do PS3' : 'Selecionar jogo',
+      defaultPath: state.settings.gameDirectories[id][0],
+      properties: directory ? ['openDirectory'] : ['openFile'],
+      filters: directory ? undefined : [{ name: 'Jogos de ' + id.toUpperCase(), extensions: extensions[id] }],
+    });
+    if (result.canceled) return;
+    const path = result.filePaths[0];
+    if (directory) {
+      const game = await findPs3Boot(path);
+      if (!game) throw new Error('A pasta precisa conter PS3_GAME/USRDIR/EBOOT.BIN ou USRDIR/EBOOT.BIN.');
+      await sessions.launch(() => planConsoleLaunch(state.settings, userData, id, 'game', game.executable, game.title ?? basename(path)));
+    } else {
+      if (!extensions[id].includes(extname(path).slice(1).toLowerCase())) throw new Error('Formato de jogo incompatível.');
+      await sessions.launch(() => planConsoleLaunch(state.settings, userData, id, 'game', path));
+    }
+  });
+  register('stop', sessions.stop);
+  register('detach', sessions.detach);
+  register('attach', sessions.attach);
+  register('display-mode', async mode => {
+    if (!isDisplayMode(mode)) throw new Error('Modo de exibição inválido.');
+    await sessions.setDisplayMode(mode);
+  });
+  register('window-action', sessions.windowAction);
+
+  ipcMain.on('arcade:viewport', (event, bounds: Viewport | null) => {
+    if (!senderAllowed(event) || window.isFullScreen()) return;
+    if (bounds === null) {
+      sessions.setViewport(null);
+      return;
+    }
+    if (typeof bounds !== 'object' || !bounds) return;
+    const dimensions = [bounds.x, bounds.y, bounds.width, bounds.height];
+    const size = window.getContentBounds();
+    if (!dimensions.every(Number.isFinite) || bounds.x < 0 || bounds.y < 0 || bounds.width < 1 || bounds.height < 1 ||
+        bounds.x + bounds.width > size.width + 2 || bounds.y + bounds.height > size.height + 2) return;
+    sessions.setViewport({
+      x: Math.round(bounds.x), y: Math.round(bounds.y), width: Math.floor(bounds.width), height: Math.floor(bounds.height),
+    });
+  });
+}

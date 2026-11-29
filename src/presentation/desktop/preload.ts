@@ -1,0 +1,34 @@
+import { contextBridge, ipcRenderer } from 'electron';
+import type { DesktopApi, Snapshot, StartupProgress } from '../../shared/desktop-api';
+
+const desktop: DesktopApi = {
+  snapshot: () => ipcRenderer.invoke('arcade:get'),
+  startup: () => ipcRenderer.invoke('arcade:get-startup'),
+  refresh: () => ipcRenderer.invoke('arcade:refresh'),
+  pickSetting: key => ipcRenderer.invoke('arcade:pick-setting', key),
+  setBios: file => ipcRenderer.invoke('arcade:set-bios', file),
+  addDirectory: id => ipcRenderer.invoke('arcade:add-directory', id),
+  removeDirectory: (id, directory) => ipcRenderer.invoke('arcade:remove-directory', id, directory),
+  choosePcExecutable: id => ipcRenderer.invoke('arcade:choose-pc-executable', id),
+  launchPcGame: id => ipcRenderer.invoke('arcade:launch-pc', id),
+  launch: (id, mode, gameId) => ipcRenderer.invoke('arcade:launch', id, mode, gameId),
+  chooseGame: (id, directory) => ipcRenderer.invoke('arcade:choose-game', id, directory),
+  stop: () => ipcRenderer.invoke('arcade:stop'),
+  detach: () => ipcRenderer.invoke('arcade:detach'),
+  attach: () => ipcRenderer.invoke('arcade:attach'),
+  setDisplayMode: mode => ipcRenderer.invoke('arcade:display-mode', mode),
+  windowAction: action => ipcRenderer.invoke('arcade:window-action', action),
+  viewport: bounds => ipcRenderer.send('arcade:viewport', bounds),
+  onSnapshot: callback => {
+    const listener = (_event: Electron.IpcRendererEvent, snapshot: Snapshot) => callback(snapshot);
+    ipcRenderer.on('arcade:snapshot', listener);
+    return () => ipcRenderer.removeListener('arcade:snapshot', listener);
+  },
+  onStartup: callback => {
+    const listener = (_event: Electron.IpcRendererEvent, progress: StartupProgress) => callback(progress);
+    ipcRenderer.on('arcade:startup', listener);
+    return () => ipcRenderer.removeListener('arcade:startup', listener);
+  },
+};
+
+contextBridge.exposeInMainWorld('arcade', desktop);
