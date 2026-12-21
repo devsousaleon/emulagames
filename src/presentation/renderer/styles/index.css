@@ -6,4 +6,6 @@
 @import './pages/settings.css';
 @import './pages/loading.css';
 @import './pages/session.css';
+@import './pages/tv.css';
+@import './overlays.css';
 @import './responsive.css';

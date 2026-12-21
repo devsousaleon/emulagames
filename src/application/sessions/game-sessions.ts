@@ -44,6 +44,7 @@ interface RunningSession {
   bridge: WindowBridge | null;
   phase: Session['phase'];
   gameId?: string;
+  startedAt: number;
   processEnded: boolean;
   exitNotice: string;
   closeTimer?: ReturnType<typeof setTimeout>;
@@ -54,7 +55,7 @@ export function createGameSessions(
   state: { session: Session | null; notice: string; settings: Settings },
   window: SessionWindow,
   runtime: GameRuntime,
-  saveSettings: (settings: Settings) => Promise<void>,
+  saveSettings: (update: Settings | ((current: Settings) => Settings)) => Promise<void>,
   publish: () => void,
 ) {
   let session: RunningSession | null = null;
@@ -102,8 +103,19 @@ export function createGameSessions(
     publish();
   }
 
+  function recordPlay(gameId: string, seconds: number) {
+    saveSettings(current => {
+      const previous = current.playStats[gameId];
+      return {
+        ...current,
+        playStats: { ...current.playStats, [gameId]: { lastPlayed: Date.now(), seconds: (previous?.seconds ?? 0) + seconds } },
+      };
+    }).then(publish, () => {});
+  }
+
   function endSession(tracked: RunningSession, notice: string) {
     if (session !== tracked) return;
+    if (tracked.gameId) recordPlay(tracked.gameId, Math.max(0, Math.round((Date.now() - tracked.startedAt) / 1000)));
     tracked.bridge?.close();
     clearTimeout(tracked.closeTimer);
     tracked.released?.();
@@ -149,7 +161,7 @@ export function createGameSessions(
     const { platform, application, label, gameId, directWindow = false } = plan;
     const preferredDisplay = gameId ? state.settings.gameDisplayModes[gameId] : undefined;
     const displayMode = directWindow ? 'native' : preferredDisplay ?? (platform === 'pc' ? 'fit' : 'native');
-    const tracked: RunningSession = { bridge: null, phase: 'starting', gameId, processEnded: false, exitNotice: '' };
+    const tracked: RunningSession = { bridge: null, phase: 'starting', gameId, startedAt: Date.now(), processEnded: false, exitNotice: '' };
     session = tracked;
     state.session = {
       console: platform, label, phase: 'starting', displayMode, directWindow,
@@ -157,6 +169,7 @@ export function createGameSessions(
     };
     state.notice = '';
     publish();
+    if (gameId) recordPlay(gameId, 0);
 
     runtime.start(plan, {
       failed(message, code) {
@@ -230,9 +243,10 @@ export function createGameSessions(
         current.phase === 'closing' || current.phase === 'external') return;
     if (state.session.displayMode === mode) return;
     if (current.gameId) {
-      await saveSettings({
-        ...state.settings, gameDisplayModes: { ...state.settings.gameDisplayModes, [current.gameId]: mode },
-      });
+      const id = current.gameId;
+      await saveSettings(settings => ({
+        ...settings, gameDisplayModes: { ...settings.gameDisplayModes, [id]: mode },
+      }));
     }
     if (session !== current || !state.session) return;
     state.session = { ...state.session, displayMode: mode, detail: undefined };

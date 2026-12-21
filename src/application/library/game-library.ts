@@ -27,8 +27,9 @@ export function createGameLibrary(
   let settingsRevision = 0;
   let refreshRevision = 0;
 
-  function saveSettings(settings: Settings) {
+  function saveSettings(update: Settings | ((current: Settings) => Settings)) {
     const write = writes.catch(() => {}).then(async () => {
+      const settings = typeof update === 'function' ? update(state.settings) : update;
       await store.save(settings);
       state.settings = settings;
       settingsRevision++;

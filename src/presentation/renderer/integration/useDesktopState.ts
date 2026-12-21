@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import type { DesktopApi, Snapshot, StartupProgress } from '../../../shared/desktop-api';
+import { demoSnapshot } from './demo';
 
 export type Run = (action: () => Promise<void>) => void;
 
 const empty: Snapshot = {
   settings: {
     ps2Executable: '', ps2BiosDirectory: '', ps2BiosFile: '', ps3Executable: '', snesExecutable: '',
-    gameDirectories: { ps2: [], ps3: [], snes: [], pc: [] }, pcExecutables: {}, gameDisplayModes: {},
+    gameDirectories: { ps2: [], ps3: [], snes: [], pc: [] }, pcExecutables: {}, gameDisplayModes: {}, favorites: [], playStats: {},
   },
   bios: [],
   games: [],
@@ -17,7 +18,7 @@ const empty: Snapshot = {
 };
 
 export function useDesktopState(desktop?: DesktopApi) {
-  const [state, setState] = useState<Snapshot>(empty);
+  const [state, setState] = useState<Snapshot>(() => !desktop && new URLSearchParams(location.search).has('demo') ? demoSnapshot(empty) : empty);
   const [ready, setReady] = useState(!desktop);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);

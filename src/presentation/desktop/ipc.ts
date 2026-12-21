@@ -1,4 +1,4 @@
-import { dialog, ipcMain } from 'electron';
+import { dialog, ipcMain, shell } from 'electron';
 import type { BrowserWindow, IpcMainInvokeEvent } from 'electron';
 import { basename, extname, resolve } from 'node:path';
 import type { createGameLibrary } from '../../application/library/game-library';
@@ -114,6 +114,21 @@ export function registerDesktopHandlers({
   register('launch-pc', id => {
     const game = getPcGame(id);
     return sessions.launch(() => planPcLaunch(game));
+  });
+  register('toggle-favorite', async id => {
+    const game = state.games.find(item => item.id === id);
+    if (!game) throw new Error('O jogo não consta na biblioteca atual.');
+    await saveSettings(settings => ({
+      ...settings,
+      favorites: settings.favorites.includes(game.id)
+        ? settings.favorites.filter(item => item !== game.id) : [...settings.favorites, game.id],
+    }));
+    publish();
+  });
+  register('show-in-folder', id => {
+    const game = state.games.find(item => item.id === id);
+    if (!game) throw new Error('O jogo não consta na biblioteca atual.');
+    shell.showItemInFolder(game.console === 'pc' ? game.executable ?? game.path : game.path);
   });
   register('launch', async (id, mode, gameId) => {
     if (!isConsole(id) || !isMode(mode)) throw new Error('Modo de inicialização inválido.');

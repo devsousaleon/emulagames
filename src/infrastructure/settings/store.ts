@@ -26,6 +26,8 @@ export function createSettingsStore({ settingsFile, home, documents }: Preferenc
       },
       pcExecutables: {},
       gameDisplayModes: {},
+      favorites: [],
+      playStats: {},
     };
     try {
       const saved = JSON.parse(await readFile(settingsFile, 'utf8'));
@@ -49,6 +51,15 @@ export function createSettingsStore({ settingsFile, home, documents }: Preferenc
       }
       for (const [id, mode] of Object.entries(saved.gameDisplayModes ?? {})) {
         if (/^[0-9a-f]{24}$/.test(id) && isDisplayMode(mode)) defaults.gameDisplayModes[id] = mode;
+      }
+      if (Array.isArray(saved.favorites)) {
+        defaults.favorites = [...new Set(saved.favorites.filter((id: unknown) => typeof id === 'string' && /^[0-9a-f]{24}$/.test(id)))] as string[];
+      }
+      for (const [id, record] of Object.entries(saved.playStats ?? {})) {
+        const { lastPlayed, seconds } = (record ?? {}) as Record<string, unknown>;
+        if (/^[0-9a-f]{24}$/.test(id) && Number.isFinite(lastPlayed) && Number.isFinite(seconds) && (seconds as number) >= 0) {
+          defaults.playStats[id] = { lastPlayed: lastPlayed as number, seconds: Math.round(seconds as number) };
+        }
       }
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {

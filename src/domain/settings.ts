@@ -6,6 +6,11 @@ export interface BiosOption {
   label: string;
 }
 
+export interface PlayRecord {
+  lastPlayed: number;
+  seconds: number;
+}
+
 export interface Settings {
   ps2Executable: string;
   ps2BiosDirectory: string;
@@ -15,6 +20,8 @@ export interface Settings {
   gameDirectories: Record<PlatformId, string[]>;
   pcExecutables: Record<string, string>;
   gameDisplayModes: Record<string, DisplayMode>;
+  favorites: string[];
+  playStats: Record<string, PlayRecord>;
 }
 
 export const executables = { ps2: 'ps2Executable', ps3: 'ps3Executable', snes: 'snesExecutable' } as const;

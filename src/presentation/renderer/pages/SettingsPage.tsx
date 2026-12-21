@@ -1,11 +1,15 @@
+import type { CSSProperties } from 'react';
 import { platformIds, systems } from '../../../domain/games';
 import type { SettingKey } from '../../../domain/settings';
 import type { DesktopApi, Snapshot } from '../../../shared/desktop-api';
+import { platformHealth, platformNames, emulatorOf } from '../app/games';
+import type { Fix } from '../app/games';
+import { Glyph } from '../components/Glyph';
 import { Icon } from '../components/Icon';
 import type { Run } from '../integration/useDesktopState';
 
-export function SettingsPage({ state, busy, run, desktop }: {
-  state: Snapshot; busy: boolean; run: Run; desktop?: DesktopApi;
+export function SettingsPage({ state, ready, busy, run, desktop, reviewPcGames }: {
+  state: Snapshot; ready: boolean; busy: boolean; run: Run; desktop?: DesktopApi; reviewPcGames: () => void;
 }) {
   const disabled = !desktop || busy;
   const paths: { key: SettingKey; label: string }[] = [
@@ -15,8 +19,55 @@ export function SettingsPage({ state, busy, run, desktop }: {
     { key: 'snesExecutable', label: 'Executável ZSNES' },
   ];
 
+  const health = platformHealth(state);
+  const checks = health.flatMap(platform => platform.checks);
+  const done = checks.filter(check => check.ok).length;
+  const percent = checks.length ? Math.round(done / checks.length * 100) : 0;
+  const fix = (item: Fix) => {
+    if (item.kind === 'pc-games') reviewPcGames();
+    else if (item.kind === 'setting') run(() => desktop!.pickSetting(item.key));
+    else run(() => desktop!.addDirectory(item.platform));
+  };
+
   return <>
     <div className="section-heading page-heading"><div><h1>Configurações</h1><p>Gerencie as instalações, a BIOS do PS2 e as pastas da biblioteca.</p></div></div>
+    <section className="setup-summary" aria-labelledby="setup-title">
+      <div className="setup-meter" role="img" aria-label={done + ' de ' + checks.length + ' itens prontos'}
+        style={{ '--progress': percent + '%' } as CSSProperties}>
+        <span>{done}/{checks.length}</span>
+      </div>
+      <div className="setup-text">
+        <h2 id="setup-title">{!ready ? 'Verificando instalações…' : done === checks.length ? 'Tudo pronto para jogar'
+          : checks.length - done === 1 ? 'Falta 1 item' : 'Faltam ' + (checks.length - done) + ' itens'}</h2>
+        <p>Cada plataforma mostra o que foi detectado e o que precisa de ação.</p>
+      </div>
+      <button className="button primary" disabled={disabled} onClick={() => run(() => desktop!.refresh())}>
+        <Glyph name="refresh" size={16}/>Detectar novamente
+      </button>
+    </section>
+    <div className="setup-grid">
+      {health.map(platform => {
+        const ok = platform.checks.every(check => check.ok);
+        return <section className="setup-card" key={platform.id} aria-labelledby={'setup-' + platform.id}>
+          <header>
+            <span className={'platform-mark ' + platform.id}>{systems[platform.id].abbreviation}</span>
+            <div><h3 id={'setup-' + platform.id}>{platformNames[platform.id]}</h3><span>{emulatorOf(platform.id)}</span></div>
+            <span className={'setup-state' + (ok ? ' ok' : '')}>{!ready ? 'Verificando' : ok ? 'Pronto' : 'Precisa de ação'}</span>
+          </header>
+          <ul>
+            {platform.checks.map(check => <li key={check.label}>
+              <span className={'check-icon' + (check.ok ? ' ok' : '')} aria-label={check.ok ? 'Pronto' : 'Pendente'}>
+                <Glyph name={check.ok ? 'check' : 'alert'} size={13}/>
+              </span>
+              <div><strong>{check.label}</strong><small title={check.detail}>{check.detail}</small></div>
+              {check.fix && <button className="button quiet" disabled={disabled && check.fix.kind !== 'pc-games'}
+                onClick={() => fix(check.fix!)}>{check.fix.label}</button>}
+            </li>)}
+          </ul>
+        </section>;
+      })}
+    </div>
+    <h2 className="settings-subtitle">Detalhes</h2>
     <div className="settings-grid">
       <section className="settings-card" aria-labelledby="installation-title">
         <h2 id="installation-title">Instalações e BIOS</h2>
