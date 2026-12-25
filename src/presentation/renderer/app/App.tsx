@@ -28,11 +28,12 @@ export function App() {
   const [palette, setPalette] = useState(false);
   const [tv, setTv] = useState(false);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sidebar-collapsed') === 'true');
+  // TV mode is suspended while a game runs and returns when the session ends or fails to start.
+  const tvActive = tv && !state.session;
   const previousSession = useRef<Session | null>(null);
   useEffect(() => {
     if (state.session && !previousSession.current) {
       setPage('session');
-      setTv(false);
       setDetailsId(null);
     }
     if (!state.session && previousSession.current) setPage(current => current === 'session' ? 'home' : current);
@@ -40,8 +41,14 @@ export function App() {
   }, [state.session]);
   useEffect(() => localStorage.setItem('sidebar-collapsed', String(collapsed)), [collapsed]);
   useEffect(() => {
+    if (!desktop || !tvActive) return;
+    const api = desktop;
+    api.setTvFullscreen(true).catch(() => {});
+    return () => { api.setTvFullscreen(false).catch(() => {}); };
+  }, [tvActive]);
+  useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && page !== 'session' && !tv) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && page !== 'session' && !tvActive) {
         event.preventDefault();
         setDetailsId(null);
         setPalette(value => !value);
@@ -49,7 +56,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [page, tv]);
+  }, [page, tvActive]);
 
   const refreshButton = desktop && <button
     type="button"
@@ -104,7 +111,7 @@ export function App() {
 
   if (desktop && startup.percent < 100 && !error) return <LoadingScreen progress={startup} />;
 
-  if (tv && !state.session) return <TvMode state={state} disabled={disabled} play={play} exit={() => setTv(false)} toggleFavorite={toggleFavorite}/>;
+  if (tvActive) return <TvMode state={state} notice={notice} disabled={disabled} play={play} exit={() => setTv(false)} toggleFavorite={toggleFavorite}/>;
 
   return <div className={'layout' + (collapsed ? ' rail-collapsed' : '') + (page === 'session' ? ' session-layout' : '')
     + (page === 'session' && state.session?.fullscreen && !state.session.directWindow ? ' session-fullscreen' : '')}>

@@ -38,9 +38,10 @@ async function startApp() {
     home: app.getPath('home'),
     documents: app.getPath('documents'),
   });
+  const { settings, notice } = await store.load();
   const state: Snapshot = {
-    settings: await store.load(), bios: [], games: [], installed: { ps2: false, ps3: false, snes: false },
-    ps3Firmware: false, session: null, notice: '',
+    settings, bios: [], games: [], installed: { ps2: false, ps3: false, snes: false },
+    ps3Firmware: false, session: null, notice,
   };
   startupProgress(64, 'Configurações carregadas');
 

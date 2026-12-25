@@ -25,6 +25,7 @@
 .tv-header nav button.active { border-bottom-color: var(--accent); color: #f2f2fa; }
 .tv-key-hint { padding: 3px 9px; border-radius: 6px; background: #2a2e3d; color: #c9cbe0; font-size: 12px; font-weight: 800; }
 .tv-exit { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; padding: 10px 14px; border: 1px solid #ffffff22; border-radius: 10px; background: #0005; color: #d0d2e1; font-size: 13px; }
+.tv-notice { margin: 18px 5vw 0; font-size: 16px; }
 .tv-info { max-width: 620px; padding: 6vh 5vw 0; }
 .tv-info h1 { margin-top: 12px; font-size: clamp(36px, 5vw, 64px); letter-spacing: -.04em; line-height: 1.02; }
 .tv-info p { margin-top: 14px; color: #c3c6d8; font-size: 18px; }

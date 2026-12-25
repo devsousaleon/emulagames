@@ -30,6 +30,7 @@ export interface DesktopApi {
   attach(): Promise<void>;
   setDisplayMode(mode: DisplayMode): Promise<void>;
   windowAction(action: WindowAction): Promise<void>;
+  setTvFullscreen(active: boolean): Promise<void>;
   viewport(bounds: Viewport | null): void;
   onSnapshot(callback: (snapshot: Snapshot) => void): () => void;
   onStartup(callback: (progress: StartupProgress) => void): () => void;

@@ -1,16 +1,48 @@
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, rename, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import { platformIds } from '../../domain/games';
 import { settingKeys } from '../../domain/settings';
 import type { Settings } from '../../domain/settings';
 import { isDisplayMode } from '../../domain/session';
+import { readOptional } from '../filesystem/files';
 import { legacyPs2Directories } from '../games/consoles/ps2/legacy-directories';
 import { isWindowsExecutable } from '../games/pc/catalog';
 
 type PreferencesPaths = { settingsFile: string; home: string; documents: string };
 
+function parsePreferences(contents: string | null) {
+  if (contents === null) return null;
+  try {
+    const value: unknown = JSON.parse(contents);
+    return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, any> : null;
+  } catch {
+    return null;
+  }
+}
+
 export function createSettingsStore({ settingsFile, home, documents }: PreferencesPaths) {
-  async function load(): Promise<Settings> {
+  const backupFile = settingsFile + '.bak';
+
+  // Unreadable files raise an error: starting with defaults would overwrite preferences that may still be intact.
+  async function readPreferences() {
+    const contents = await readOptional(settingsFile, 'utf8');
+    if (contents === null) return { saved: null, notice: '' };
+    const saved = parsePreferences(contents);
+    if (saved) return { saved, notice: '' };
+
+    const damagedFile = settingsFile + '.corrompido-' + Date.now();
+    await rename(settingsFile, damagedFile);
+    const backup = parsePreferences(await readOptional(backupFile, 'utf8').catch(() => null));
+    if (backup) await copyFile(backupFile, settingsFile);
+    return {
+      saved: backup,
+      notice: 'O arquivo de configurações estava danificado. ' + (backup
+        ? 'A última cópia de segurança foi restaurada.' : 'O EmulaGames voltou às configurações padrão.')
+        + ' O arquivo danificado foi guardado em ' + damagedFile + '.',
+    };
+  }
+
+  async function load(): Promise<{ settings: Settings; notice: string }> {
     const files = join(home, 'Desktop', 'Arquivos');
     const defaults: Settings = {
       ps2Executable: join(files, 'emulador ps2', 'PlayStation 2', 'pcsx2-qt.exe'),
@@ -29,8 +61,8 @@ export function createSettingsStore({ settingsFile, home, documents }: Preferenc
       favorites: [],
       playStats: {},
     };
-    try {
-      const saved = JSON.parse(await readFile(settingsFile, 'utf8'));
+    const { saved, notice } = await readPreferences();
+    if (saved) {
       for (const key of settingKeys) {
         if (typeof saved[key] === 'string' && isAbsolute(saved[key])) defaults[key] = saved[key];
       }
@@ -61,18 +93,17 @@ export function createSettingsStore({ settingsFile, home, documents }: Preferenc
           defaults.playStats[id] = { lastPlayed: lastPlayed as number, seconds: Math.round(seconds as number) };
         }
       }
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-        console.warn('Falha ao ler as preferências:', error instanceof Error ? error.message : String(error));
-      }
     }
-    return defaults;
+    return { settings: defaults, notice };
   }
 
   async function save(settings: Settings) {
     await mkdir(dirname(settingsFile), { recursive: true });
     const temporary = settingsFile + '.tmp';
-    await writeFile(temporary, JSON.stringify(settings, null, 2), 'utf8');
+    await writeFile(temporary, JSON.stringify(settings, null, 2), { encoding: 'utf8', flush: true });
+    await copyFile(settingsFile, backupFile).catch(error => {
+      if (error.code !== 'ENOENT') console.warn('Falha ao copiar as preferências:', error.message);
+    });
     await rename(temporary, settingsFile);
   }
 

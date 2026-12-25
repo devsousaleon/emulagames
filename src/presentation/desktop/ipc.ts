@@ -64,12 +64,12 @@ export function registerDesktopHandlers({
       filters: folder ? undefined : [{ name: 'Executável Windows', extensions: ['exe'] }],
     });
     if (result.canceled) return;
-    await saveSettings({ ...state.settings, [field]: result.filePaths[0] });
+    await saveSettings(settings => ({ ...settings, [field]: result.filePaths[0] }));
     await refresh();
   });
   register('set-bios', async file => {
     if (typeof file !== 'string' || !state.bios.some(item => item.file === file)) throw new Error('BIOS indisponível.');
-    await saveSettings({ ...state.settings, ps2BiosFile: file });
+    await saveSettings(settings => ({ ...settings, ps2BiosFile: file }));
     publish();
   });
   register('add-directory', async id => {
@@ -82,16 +82,21 @@ export function registerDesktopHandlers({
     });
     if (result.canceled) return;
     const directory = resolve(result.filePaths[0]);
-    const current = state.settings.gameDirectories[id];
-    if (current.some(item => item.toLowerCase() === directory.toLowerCase())) return;
-    const gameDirectories = { ...state.settings.gameDirectories, [id]: id === 'snes' ? [directory] : [...current, directory] };
-    await saveSettings({ ...state.settings, gameDirectories });
+    const included = (directories: string[]) => directories.some(item => item.toLowerCase() === directory.toLowerCase());
+    if (included(state.settings.gameDirectories[id])) return;
+    await saveSettings(settings => {
+      const current = settings.gameDirectories[id];
+      if (included(current)) return settings;
+      return { ...settings, gameDirectories: { ...settings.gameDirectories, [id]: id === 'snes' ? [directory] : [...current, directory] } };
+    });
     await refresh();
   });
   register('remove-directory', async (id, directory) => {
     if (!isPlatform(id) || typeof directory !== 'string') throw new Error('Pasta inválida.');
-    const remaining = state.settings.gameDirectories[id].filter(item => item !== directory);
-    await saveSettings({ ...state.settings, gameDirectories: { ...state.settings.gameDirectories, [id]: remaining } });
+    await saveSettings(settings => ({
+      ...settings,
+      gameDirectories: { ...settings.gameDirectories, [id]: settings.gameDirectories[id].filter(item => item !== directory) },
+    }));
     await refresh();
   });
   register('choose-pc-executable', async id => {
@@ -108,7 +113,7 @@ export function registerDesktopHandlers({
       throw new Error('Selecione um arquivo .exe dentro da pasta de ' + game.name + '.');
     }
     getPcGame(id);
-    await saveSettings({ ...state.settings, pcExecutables: { ...state.settings.pcExecutables, [game.id]: file } });
+    await saveSettings(settings => ({ ...settings, pcExecutables: { ...settings.pcExecutables, [game.id]: file } }));
     await refresh();
   });
   register('launch-pc', id => {
@@ -163,6 +168,12 @@ export function registerDesktopHandlers({
     await sessions.setDisplayMode(mode);
   });
   register('window-action', sessions.windowAction);
+  register('tv-fullscreen', active => {
+    if (typeof active !== 'boolean') throw new Error('Modo de tela inválido.');
+    // A running session controls the fullscreen state from its own toolbar.
+    if (active && state.session) return;
+    if (window.isFullScreen() !== active) window.setFullScreen(active);
+  });
 
   ipcMain.on('arcade:viewport', (event, bounds: Viewport | null) => {
     if (!senderAllowed(event) || window.isFullScreen()) return;

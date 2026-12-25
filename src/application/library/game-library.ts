@@ -12,6 +12,10 @@ interface LibraryState extends Installations {
   games: LibraryGame[];
 }
 
+const scanInputs = [
+  'ps2Executable', 'ps2BiosDirectory', 'ps3Executable', 'snesExecutable', 'gameDirectories', 'pcExecutables',
+] as const satisfies readonly (keyof Settings)[];
+
 export function createGameLibrary(
   state: LibraryState,
   store: { save(settings: Settings): Promise<void> },
@@ -24,23 +28,21 @@ export function createGameLibrary(
   publish: () => void,
 ) {
   let writes = Promise.resolve();
-  let settingsRevision = 0;
   let refreshRevision = 0;
 
-  function saveSettings(update: Settings | ((current: Settings) => Settings)) {
+  // Updates receive the settings left by the previous write, so concurrent changes are never lost.
+  function saveSettings(update: (current: Settings) => Settings) {
     const write = writes.catch(() => {}).then(async () => {
-      const settings = typeof update === 'function' ? update(state.settings) : update;
+      const settings = update(state.settings);
       await store.save(settings);
       state.settings = settings;
-      settingsRevision++;
     });
     writes = write;
     return write;
   }
 
-  async function refresh() {
+  async function refresh(): Promise<void> {
     const current = ++refreshRevision;
-    const revision = settingsRevision;
     const settings = state.settings;
     const [bios, installations, consoles, pc] = await Promise.all([
       sources.discoverBios(settings.ps2BiosDirectory),
@@ -48,11 +50,13 @@ export function createGameLibrary(
       sources.scanConsoles(settings),
       sources.scanPc(settings),
     ]);
-    if (current !== refreshRevision || revision !== settingsRevision) return;
+    if (current !== refreshRevision) return;
+    // Favorites and play time do not affect the scan. Only a change to its inputs requires another one.
+    if (scanInputs.some(key => state.settings[key] !== settings[key])) return refresh();
 
-    if (!bios.some(item => item.file === settings.ps2BiosFile)) {
+    if (!bios.some(item => item.file === state.settings.ps2BiosFile)) {
       const preferred = bios.find(item => item.file.toLowerCase() === 'scph39001.bin') ?? bios[0];
-      state.settings = { ...settings, ps2BiosFile: preferred?.file ?? '' };
+      state.settings = { ...state.settings, ps2BiosFile: preferred?.file ?? '' };
     }
     state.bios = bios;
     state.installed = installations.installed;

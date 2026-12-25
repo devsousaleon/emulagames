@@ -5,10 +5,11 @@ import type { Settings } from '../../../domain/settings';
 import { listing } from '../../filesystem/files';
 import { gameId } from '../game-id';
 import { gameDirectories } from './directories';
+import { readAudioTrackFiles } from './ps2/cue-sheet';
 import { findPs3Boot, ps3IsoMetadata } from './ps3/metadata';
 
 export const extensions: Record<ConsoleId, string[]> = {
-  ps2: ['iso', 'chd', 'cso', 'zso', 'gz', 'bin', 'img', 'mdf', 'cue', 'elf', 'dump'],
+  ps2: ['iso', 'chd', 'cso', 'zso', 'gz', 'bin', 'img', 'mdf', 'elf', 'dump'],
   ps3: ['iso', 'bin', 'elf', 'self'],
   snes: ['sfc', 'smc', 'fig', 'swc', 'zip', 'gz', 'jma'],
 };
@@ -47,7 +48,10 @@ export async function scanGames(settings: Settings, selected?: ConsoleId) {
         // Disc data and installed game files may contain unrelated executables.
         return;
       }
-      const cueNames = new Set(entries.filter(entry => /\.cue$/i.test(entry.name)).map(entry => entry.name.slice(0, -4).toLowerCase()));
+      // PCSX2 opens the image itself, so cue sheets only tell which files are audio tracks.
+      const sheets = consoleId === 'ps2' ? entries.filter(entry => entry.isFile() && /\.cue$/i.test(entry.name)) : [];
+      const audioTracks = new Set((await Promise.all(sheets.map(entry => readAudioTrackFiles(join(directory, entry.name)))))
+        .flat().map(name => name.toLowerCase()));
       for (const entry of entries) {
         const path = join(directory, entry.name);
         if (entry.isDirectory() && !entry.name.startsWith('.') && !entry.name.startsWith('$')) {
@@ -56,7 +60,7 @@ export async function scanGames(settings: Settings, selected?: ConsoleId) {
           const extension = extname(entry.name).slice(1).toLowerCase();
           const image = consoleId === 'ps3'
             ? extension === 'iso' || (['elf', 'self', 'bin'].includes(extension) && /^eboot\./i.test(entry.name))
-            : extensions[consoleId].includes(extension) && (consoleId !== 'ps2' || extension !== 'bin' || !cueNames.has(entry.name.slice(0, -4).toLowerCase()));
+            : extensions[consoleId].includes(extension) && !audioTracks.has(entry.name.toLowerCase());
           if (image) {
             const metadata = consoleId === 'ps3' && extension === 'iso' ? await ps3IsoMetadata(path) : {};
             const record = gameRecord(consoleId, path, extension.toUpperCase(), metadata.title,

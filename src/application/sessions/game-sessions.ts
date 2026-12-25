@@ -55,7 +55,7 @@ export function createGameSessions(
   state: { session: Session | null; notice: string; settings: Settings },
   window: SessionWindow,
   runtime: GameRuntime,
-  saveSettings: (update: Settings | ((current: Settings) => Settings)) => Promise<void>,
+  saveSettings: (update: (current: Settings) => Settings) => Promise<void>,
   publish: () => void,
 ) {
   let session: RunningSession | null = null;
@@ -104,7 +104,7 @@ export function createGameSessions(
   }
 
   function recordPlay(gameId: string, seconds: number) {
-    saveSettings(current => {
+    return saveSettings(current => {
       const previous = current.playStats[gameId];
       return {
         ...current,
@@ -113,9 +113,18 @@ export function createGameSessions(
     }).then(publish, () => {});
   }
 
+  async function recordElapsed(tracked: RunningSession) {
+    if (!tracked.gameId) return;
+    const now = Date.now();
+    const seconds = Math.max(0, Math.round((now - tracked.startedAt) / 1000));
+    // Restart the count so that closing the app while the game ends does not add the same time twice.
+    tracked.startedAt = now;
+    await recordPlay(tracked.gameId, seconds);
+  }
+
   function endSession(tracked: RunningSession, notice: string) {
     if (session !== tracked) return;
-    if (tracked.gameId) recordPlay(tracked.gameId, Math.max(0, Math.round((Date.now() - tracked.startedAt) / 1000)));
+    void recordElapsed(tracked);
     tracked.bridge?.close();
     clearTimeout(tracked.closeTimer);
     tracked.released?.();
@@ -169,14 +178,15 @@ export function createGameSessions(
     };
     state.notice = '';
     publish();
-    if (gameId) recordPlay(gameId, 0);
+    if (gameId) void recordPlay(gameId, 0);
 
-    runtime.start(plan, {
-      failed(message, code) {
-        const access = platform === 'pc' && (code === 'EACCES' || code === 'EPERM' || code === 'UNKNOWN')
-          ? ' Se o jogo exige elevação, abra o EmulaGames como administrador.' : '';
-        endSession(tracked, 'Não foi possível abrir ' + application + '. ' + message + access);
-      },
+    const failed = (message: string, code?: string) => {
+      const access = platform === 'pc' && (code === 'EACCES' || code === 'EPERM' || code === 'UNKNOWN')
+        ? ' Se o jogo exige elevação, abra o EmulaGames como administrador.' : '';
+      endSession(tracked, 'Não foi possível abrir ' + application + '. ' + message + access);
+    };
+    const events: Parameters<GameRuntime['start']>[1] = {
+      failed,
       exited(code, signal) {
         tracked.processEnded = true;
         tracked.exitNotice = code !== null && code !== 0
@@ -201,7 +211,13 @@ export function createGameSessions(
           patchSession('external', 'A janela abriu separadamente. ' + (error instanceof Error ? error.message : String(error)));
         }
       },
-    });
+    };
+    try {
+      runtime.start(plan, events);
+    } catch (error) {
+      // Windows can reject an executable synchronously, before the process emits any event.
+      failed(error instanceof Error ? error.message : String(error), (error as NodeJS.ErrnoException | null)?.code);
+    }
   }
 
   async function launch(prepare: () => Promise<LaunchPlan>) {
@@ -308,6 +324,7 @@ export function createGameSessions(
         sendBridge('detach');
       });
     }
+    if (current) await recordElapsed(current);
     current?.bridge?.close();
   }
 

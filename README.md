@@ -61,11 +61,13 @@ O código-fonte pode ser transferido e usado com outras instalações. Os caminh
 - `src/infrastructure/settings` carrega e grava as preferências locais. `src/infrastructure/windows` inicia processos e reúne a ponte Win32 e o lançador portátil.
 - `src/presentation/desktop` inicia o Electron e conecta as ações da interface aos casos de uso. `src/shared/desktop-api.ts` define o contrato dessa comunicação.
 - `src/presentation/renderer` separa telas, componentes, integração da interface e recursos gráficos. Dentro de `styles`, o tema, o layout, os componentes, as telas e as regras responsivas têm arquivos próprios.
+- `tests` contém os testes automatizados, executados com `npm test`.
 - `scripts` compila e empacota o aplicativo. `scripts/design/controller-icon.ps1` permite regenerar os ícones da marca.
 
 Os casos de uso recebem os adaptadores no ponto de inicialização do Electron.
 
 ```powershell
 npm run typecheck
+npm test
 npm run build
 ```

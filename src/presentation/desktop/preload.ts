@@ -20,6 +20,7 @@ const desktop: DesktopApi = {
   attach: () => ipcRenderer.invoke('arcade:attach'),
   setDisplayMode: mode => ipcRenderer.invoke('arcade:display-mode', mode),
   windowAction: action => ipcRenderer.invoke('arcade:window-action', action),
+  setTvFullscreen: active => ipcRenderer.invoke('arcade:tv-fullscreen', active),
   viewport: bounds => ipcRenderer.send('arcade:viewport', bounds),
   onSnapshot: callback => {
     const listener = (_event: Electron.IpcRendererEvent, snapshot: Snapshot) => callback(snapshot);

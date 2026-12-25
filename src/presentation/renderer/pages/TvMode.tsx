@@ -5,16 +5,13 @@ import type { Snapshot } from '../../../shared/desktop-api';
 import { canPlay, duration, isFavorite, platformNames, recentGames, relativeTime } from '../app/games';
 import { GameCover } from '../components/GameCover';
 import { Glyph } from '../components/Glyph';
+import { createGamepadReader, keyCommand } from '../integration/tvInput';
+import type { TvCommand } from '../integration/tvInput';
 
 type Shelf = { id: 'recent' | PlatformId; label: string; games: LibraryGame[] };
-type Command = 'left' | 'right' | 'previous' | 'next' | 'play' | 'favorite' | 'back';
 
-const gamepadButtons: [number, Command][] = [
-  [0, 'play'], [1, 'back'], [3, 'favorite'], [4, 'previous'], [5, 'next'], [14, 'left'], [15, 'right'],
-];
-
-export function TvMode({ state, disabled, play, exit, toggleFavorite }: {
-  state: Snapshot; disabled: boolean; play: (game: LibraryGame) => void; exit: () => void;
+export function TvMode({ state, notice, disabled, play, exit, toggleFavorite }: {
+  state: Snapshot; notice: string; disabled: boolean; play: (game: LibraryGame) => void; exit: () => void;
   toggleFavorite?: (game: LibraryGame) => void;
 }) {
   const recent = recentGames(state, 12);
@@ -30,7 +27,7 @@ export function TvMode({ state, disabled, play, exit, toggleFavorite }: {
   const position = shelf ? Math.min(positions[shelf.id] ?? 0, shelf.games.length - 1) : 0;
   const game = shelf?.games[position];
   const selected = useRef<HTMLLIElement>(null);
-  const handler = useRef<(command: Command) => void>(() => {});
+  const handler = useRef<(command: TvCommand) => void>(() => {});
 
   handler.current = command => {
     if (command === 'back') return exit();
@@ -49,35 +46,21 @@ export function TvMode({ state, disabled, play, exit, toggleFavorite }: {
   }, [shelf?.id, position]);
 
   useEffect(() => {
-    const keys: Record<string, Command> = {
-      ArrowLeft: 'left', ArrowRight: 'right', PageUp: 'previous', PageDown: 'next', q: 'previous', e: 'next',
-      Enter: 'play', ' ': 'play', f: 'favorite', Escape: 'back', Backspace: 'back',
-    };
     const onKey = (event: KeyboardEvent) => {
-      const command = keys[event.key.length === 1 ? event.key.toLowerCase() : event.key];
-      if (!command || event.repeat && (command === 'play' || command === 'back' || command === 'favorite')) return;
+      const button = (event.target as Element | null)?.closest?.<HTMLElement>('.tv-header button');
+      const command = keyCommand(event.key, event.repeat, !!button);
+      if (!command) return;
       event.preventDefault();
+      // Moving through the games returns Enter to the selected game.
+      if (command !== 'play' && command !== 'back') button?.blur();
       handler.current(command);
     };
     window.addEventListener('keydown', onKey);
 
     let frame = 0;
-    const pressed = new Set<string>();
-    let axisHeld = 0;
+    const readGamepads = createGamepadReader();
     const poll = () => {
-      for (const pad of navigator.getGamepads?.() ?? []) {
-        if (!pad) continue;
-        for (const [button, command] of gamepadButtons) {
-          const key = pad.index + ':' + button;
-          if (pad.buttons[button]?.pressed) {
-            if (!pressed.has(key)) { pressed.add(key); handler.current(command); }
-          } else pressed.delete(key);
-        }
-        const axis = pad.axes[0] ?? 0;
-        const direction = axis > .6 ? 1 : axis < -.6 ? -1 : 0;
-        if (direction && direction !== axisHeld) handler.current(direction > 0 ? 'right' : 'left');
-        axisHeld = direction;
-      }
+      for (const command of readGamepads(navigator.getGamepads?.() ?? [])) handler.current(command);
       frame = requestAnimationFrame(poll);
     };
     frame = requestAnimationFrame(poll);
@@ -97,6 +80,7 @@ export function TvMode({ state, disabled, play, exit, toggleFavorite }: {
       <span className="tv-key-hint">RB</span>
       <button className="tv-exit" onClick={exit}><Glyph name="close" size={16}/>Sair do Modo TV</button>
     </header>
+    {notice && <div className="notice error tv-notice" role="alert">{notice}</div>}
 
     {game ? <>
       <section className="tv-info" aria-live="polite">
@@ -108,7 +92,7 @@ export function TvMode({ state, disabled, play, exit, toggleFavorite }: {
       <ul className="tv-shelf">
         {shelf.games.map((item, index) => <li key={item.id} ref={index === position ? selected : undefined}
           className={index === position ? 'selected' : ''}>
-          <button onClick={() => index === position ? handler.current('play') : setPositions({ ...positions, [shelf.id]: index })}
+          <button tabIndex={-1} onClick={() => index === position ? handler.current('play') : setPositions({ ...positions, [shelf.id]: index })}
             aria-label={item.name}>
             <GameCover game={item} favorite={isFavorite(state, item)} size={index === position ? 'large' : 'normal'}/>
           </button>
