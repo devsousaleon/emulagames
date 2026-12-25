@@ -1,15 +1,69 @@
-import type { CSSProperties } from 'react';
+import Add from '@mui/icons-material/Add';
+import CheckCircle from '@mui/icons-material/CheckCircle';
+import DarkModeOutlined from '@mui/icons-material/DarkModeOutlined';
+import ErrorIcon from '@mui/icons-material/Error';
+import LightModeOutlined from '@mui/icons-material/LightModeOutlined';
+import Refresh from '@mui/icons-material/Refresh';
+import Warning from '@mui/icons-material/Warning';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardHeader from '@mui/material/CardHeader';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Divider from '@mui/material/Divider';
+import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import ListItemText from '@mui/material/ListItemText';
+import MenuItem from '@mui/material/MenuItem';
+import TextField from '@mui/material/TextField';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
+import Typography from '@mui/material/Typography';
 import { platformIds, systems } from '../../../domain/games';
 import type { SettingKey } from '../../../domain/settings';
 import type { DesktopApi, Snapshot } from '../../../shared/desktop-api';
 import { platformHealth, platformNames, emulatorOf } from '../app/games';
-import type { Fix } from '../app/games';
-import { Glyph } from '../components/Glyph';
-import { Icon } from '../components/Icon';
+import type { CheckStatus, Fix } from '../app/games';
+import { PlatformMark, StatusDot } from '../components/Marks';
 import type { Run } from '../integration/useDesktopState';
+import { accents } from '../theme/appearance';
+import type { Accent, Appearance } from '../theme/appearance';
+import { accentColors } from '../theme/theme';
 
-export function SettingsPage({ state, ready, busy, run, desktop, reviewPcGames }: {
-  state: Snapshot; ready: boolean; busy: boolean; run: Run; desktop?: DesktopApi; reviewPcGames: () => void;
+const accentNames: Record<Accent, string> = { blue: 'Azul', purple: 'Roxo', green: 'Verde', red: 'Vermelho', orange: 'Laranja' };
+
+const statuses = {
+  ok: { icon: CheckCircle, color: 'success', label: 'Pronto', platform: 'Pronto' },
+  warning: { icon: Warning, color: 'warning', label: 'Atenção', platform: 'Atenção' },
+  error: { icon: ErrorIcon, color: 'error', label: 'Pendente', platform: 'Precisa de ação' },
+} as const;
+
+const twoColumns = { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1.75, alignItems: 'start', '@media (max-width: 920px)': { gridTemplateColumns: 'minmax(0, 1fr)' } };
+const count = (value: number, one: string, many: string) => value + ' ' + (value === 1 ? one : many);
+
+function AppearanceCard({ appearance }: { appearance: Appearance }) {
+  const { mode, accent, setMode, setAccent } = appearance;
+  return <Card component="section" aria-labelledby="appearance-title" sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 3, mb: 2, px: 3, py: 2.5 }}>
+    <Box sx={{ flex: 1, minWidth: 200 }}>
+      <Typography id="appearance-title" variant="h2">Aparência</Typography>
+      <Typography variant="body2" sx={{ color: 'text.secondary' }}>Escolha o modo e a cor do programa.</Typography>
+    </Box>
+    <ToggleButtonGroup exclusive size="small" value={mode} aria-label="Modo de cor" onChange={(_event, value) => value && setMode(value)}>
+      <ToggleButton value="light" sx={{ gap: 1, px: 1.75 }}><LightModeOutlined fontSize="small"/>Claro</ToggleButton>
+      <ToggleButton value="dark" sx={{ gap: 1, px: 1.75 }}><DarkModeOutlined fontSize="small"/>Escuro</ToggleButton>
+    </ToggleButtonGroup>
+    <ToggleButtonGroup exclusive size="small" value={accent} aria-label="Cor do programa" onChange={(_event, value) => value && setAccent(value)}>
+      {accents.map(id => <ToggleButton key={id} value={id} sx={{ gap: 1, px: 1.5 }}>
+        <Box component="span" sx={{ width: 14, height: 14, borderRadius: '50%', bgcolor: accentColors[id][mode] }}/>{accentNames[id]}
+      </ToggleButton>)}
+    </ToggleButtonGroup>
+  </Card>;
+}
+
+export function SettingsPage({ state, ready, busy, run, desktop, reviewPcGames, appearance }: {
+  state: Snapshot; ready: boolean; busy: boolean; run: Run; desktop?: DesktopApi; reviewPcGames: () => void; appearance: Appearance;
 }) {
   const disabled = !desktop || busy;
   const paths: { key: SettingKey; label: string }[] = [
@@ -21,7 +75,9 @@ export function SettingsPage({ state, ready, busy, run, desktop, reviewPcGames }
 
   const health = platformHealth(state);
   const checks = health.flatMap(platform => platform.checks);
-  const done = checks.filter(check => check.ok).length;
+  const done = checks.filter(check => check.status === 'ok').length;
+  const errors = checks.filter(check => check.status === 'error').length;
+  const warnings = checks.length - done - errors;
   const percent = checks.length ? Math.round(done / checks.length * 100) : 0;
   const fix = (item: Fix) => {
     if (item.kind === 'pc-games') reviewPcGames();
@@ -30,93 +86,104 @@ export function SettingsPage({ state, ready, busy, run, desktop, reviewPcGames }
     else run(() => desktop!.addDirectory(item.platform));
   };
 
+  const summary = [
+    errors && count(errors, 'item pendente', 'itens pendentes'), warnings && count(warnings, 'aviso', 'avisos'),
+  ].filter(Boolean).join(' e ');
+
   return <>
-    <div className="section-heading page-heading"><div><h1>Configurações</h1><p>Gerencie as instalações, a BIOS do PS2 e as pastas da biblioteca.</p></div></div>
-    <section className="setup-summary" aria-labelledby="setup-title">
-      <div className="setup-meter" role="img" aria-label={done + ' de ' + checks.length + ' itens prontos'}
-        style={{ '--progress': percent + '%' } as CSSProperties}>
-        <span>{done}/{checks.length}</span>
-      </div>
-      <div className="setup-text">
-        <h2 id="setup-title">{!ready ? 'Verificando instalações…' : done === checks.length ? 'Tudo pronto para jogar'
-          : checks.length - done === 1 ? 'Falta 1 item' : 'Faltam ' + (checks.length - done) + ' itens'}</h2>
-        <p>Cada plataforma mostra o que foi detectado e o que precisa de ação.</p>
-      </div>
-      <button className="button primary" disabled={disabled} onClick={() => run(() => desktop!.refresh())}>
-        <Glyph name="refresh" size={16}/>Detectar novamente
-      </button>
-    </section>
-    <div className="setup-grid">
+    <Box sx={{ mb: 3 }}>
+      <Typography variant="h1">Configurações</Typography>
+      <Typography variant="body2" sx={{ mt: .75, color: 'text.secondary' }}>Gerencie a aparência, as instalações, a BIOS do PS2 e as pastas da biblioteca.</Typography>
+    </Box>
+    <AppearanceCard appearance={appearance}/>
+    <Card component="section" aria-labelledby="setup-title" sx={{ display: 'flex', alignItems: 'center', gap: 3, mb: 2, px: 3, py: 2.5 }}>
+      <Box role="img" aria-label={done + ' de ' + checks.length + ' itens prontos'} sx={{ position: 'relative', display: 'grid', placeItems: 'center', flex: 'none' }}>
+        <CircularProgress variant="determinate" enableTrackSlot value={percent} size={84} thickness={4.5} color="success" aria-hidden="true"/>
+        <Box component="span" sx={{ position: 'absolute', fontSize: 19, fontWeight: 800 }}>{done}/{checks.length}</Box>
+      </Box>
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography id="setup-title" variant="h2">{!ready ? 'Verificando' : summary || 'Tudo pronto para jogar'}</Typography>
+        <Typography variant="body2" sx={{ mt: .5, color: 'text.secondary' }}>Cada plataforma mostra o que foi detectado e o que precisa de ação.</Typography>
+      </Box>
+      <Button variant="contained" size="large" startIcon={<Refresh/>} disabled={disabled} onClick={() => run(() => desktop!.refresh())}>Detectar novamente</Button>
+    </Card>
+    <Box sx={{ ...twoColumns, alignItems: 'stretch', mb: 3.75 }}>
       {health.map(platform => {
-        const ok = platform.checks.every(check => check.ok);
-        return <section className="setup-card" key={platform.id} aria-labelledby={'setup-' + platform.id}>
-          <header>
-            <span className={'platform-mark ' + platform.id}>{systems[platform.id].abbreviation}</span>
-            <div><h3 id={'setup-' + platform.id}>{platformNames[platform.id]}</h3><span>{emulatorOf(platform.id)}</span></div>
-            <span className={'setup-state' + (ok ? ' ok' : '')}>{!ready ? 'Verificando' : ok ? 'Pronto' : 'Precisa de ação'}</span>
-          </header>
-          <ul>
-            {platform.checks.map(check => <li key={check.label}>
-              <span className={'check-icon' + (check.ok ? ' ok' : '')} aria-label={check.ok ? 'Pronto' : 'Pendente'}>
-                <Glyph name={check.ok ? 'check' : 'alert'} size={13}/>
-              </span>
-              <div><strong>{check.label}</strong><small title={check.detail}>{check.detail}</small></div>
-              {check.fix && <button className="button quiet" disabled={disabled && check.fix.kind !== 'pc-games'}
-                onClick={() => fix(check.fix!)}>{check.fix.label}</button>}
-            </li>)}
-          </ul>
-        </section>;
+        const status: CheckStatus = (['error', 'warning'] as const).find(item => platform.checks.some(check => check.status === item)) ?? 'ok';
+        return <Card component="section" key={platform.id} aria-labelledby={'setup-' + platform.id}>
+          <CardHeader avatar={<PlatformMark id={platform.id}/>} title={platformNames[platform.id]} subheader={emulatorOf(platform.id)}
+            slotProps={{ title: { id: 'setup-' + platform.id, component: 'h3', variant: 'h3' }, subheader: { variant: 'caption' }, action: { sx: { alignSelf: 'center', m: 0 } } }}
+            action={ready ? <Chip size="small" variant={status === 'warning' ? 'filled' : 'outlined'} color={statuses[status].color} label={statuses[status].platform}/>
+              : <Chip size="small" variant="outlined" label="Verificando"/>}/>
+          <List disablePadding>
+            {platform.checks.map(({ status: current, label, detail, fix: action }) => {
+              const StatusIcon = statuses[current].icon;
+              return <ListItem key={label} sx={{ gap: 1.5, minHeight: 62, borderTop: 1, borderColor: 'divider' }}>
+                <ListItemIcon sx={{ minWidth: 0 }}><StatusIcon color={statuses[current].color} titleAccess={statuses[current].label}/></ListItemIcon>
+                <ListItemText primary={label} secondary={detail} sx={{ minWidth: 0 }} slotProps={{
+                  primary: { sx: { fontSize: 13, fontWeight: 600 } }, secondary: { noWrap: true, title: detail, sx: { fontSize: 12 } },
+                }}/>
+                {action && <Button variant="outlined" color="inherit" disabled={disabled && action.kind !== 'pc-games'} onClick={() => fix(action)} sx={{ flex: 'none' }}>{action.label}</Button>}
+              </ListItem>;
+            })}
+          </List>
+        </Card>;
       })}
-    </div>
-    <h2 className="settings-subtitle">Detalhes</h2>
-    <div className="settings-grid">
-      <section className="settings-card" aria-labelledby="installation-title">
-        <h2 id="installation-title">Instalações e BIOS</h2>
-        {paths.map(({ key, label }) => <div className="path-row" key={key}>
-          <div><strong>{label}</strong><small>{state.settings[key] || 'Caminho indisponível'}</small></div>
-          <button className="button quiet" disabled={disabled} aria-label={'Alterar ' + label} onClick={() => run(() => desktop!.pickSetting(key))}>Alterar</button>
-        </div>)}
-        <label className="select-row">
-          <strong>BIOS usada pelo PCSX2</strong>
-          <select value={state.settings.ps2BiosFile} disabled={disabled || state.bios.length === 0}
-            onChange={event => { const file = event.target.value; run(() => desktop!.setBios(file)); }}>
-            {state.bios.length === 0 && <option value="">Nenhuma BIOS detectada</option>}
-            {state.bios.map(bios => <option key={bios.file} value={bios.file}>{bios.label} · {bios.file}</option>)}
-          </select>
-        </label>
-        <p className="firmware-status"><span className={'status-dot' + (state.ps3Firmware ? ' green' : '')}/>
+    </Box>
+    <Typography variant="h2" sx={{ mb: 1.5 }}>Detalhes</Typography>
+    <Box sx={twoColumns}>
+      <Card component="section" aria-labelledby="installation-title" sx={{ p: 2.25 }}>
+        <Typography id="installation-title" variant="h2" component="h3">Instalações e BIOS</Typography>
+        <List disablePadding sx={{ mb: 2 }}>
+          {paths.map(({ key, label }) => <ListItem key={key} disableGutters divider sx={{ gap: 1.5 }}>
+            <ListItemText primary={label} secondary={state.settings[key] || 'Caminho indisponível'} slotProps={{
+              primary: { sx: { fontSize: 13, fontWeight: 600 } }, secondary: { sx: { fontSize: 12, overflowWrap: 'anywhere' } },
+            }}/>
+            <Button variant="outlined" color="inherit" disabled={disabled} aria-label={'Alterar ' + label} onClick={() => run(() => desktop!.pickSetting(key))}>Alterar</Button>
+          </ListItem>)}
+        </List>
+        <TextField select fullWidth size="small" label="BIOS usada pelo PCSX2" disabled={disabled || state.bios.length === 0}
+          value={state.bios.some(bios => bios.file === state.settings.ps2BiosFile) ? state.settings.ps2BiosFile : ''}
+          slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+          onChange={event => { const file = event.target.value; run(() => desktop!.setBios(file)); }}>
+          {state.bios.length === 0 && <MenuItem value="">Nenhuma BIOS detectada</MenuItem>}
+          {state.bios.map(bios => <MenuItem key={bios.file} value={bios.file}>{bios.label} · {bios.file}</MenuItem>)}
+        </TextField>
+        <Typography variant="caption" component="p" sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 2 }}>
+          <StatusDot color={state.ps3Firmware ? 'success.main' : 'error.main'}/>
           {state.ps3Firmware ? 'Firmware do PS3 detectado' : 'Firmware do PS3 não detectado'}
-        </p>
-        {!state.ps3Firmware && <div className="firmware-help">
-          <ol>
+        </Typography>
+        {!state.ps3Firmware && <>
+          <Box component="ol" sx={{ display: 'grid', gap: .5, my: 1.25, pl: 2.25, color: 'text.secondary', fontSize: 12 }}>
             <li>No site da PlayStation, abra <strong>Atualizar usando um computador</strong> e clique em <strong>Baixar atualização do PS3</strong>.</li>
             <li>No RPCS3, abra <strong>File → Install Firmware</strong> e selecione o arquivo PS3UPDAT.PUP.</li>
             <li>Volte aqui e clique em <strong>Detectar novamente</strong>.</li>
-          </ol>
-          <button className="button quiet" disabled={disabled} onClick={() => run(() => desktop!.openPs3FirmwarePage())}>Baixar firmware</button>
-        </div>}
-      </section>
-      <section className="settings-card" aria-labelledby="directories-title">
-        <h2 id="directories-title">Pastas de jogos</h2>
-        <p className="directory-help">As pastas atualizam a biblioteca ao salvar. Os emuladores aplicam os caminhos na próxima abertura.</p>
-        {platformIds.map(id => <div className="directory-group" key={id}>
-          <div className="directory-heading">
-            <h3>{systems[id].name}</h3>
-            <button className="button quiet" disabled={disabled} onClick={() => run(() => desktop!.addDirectory(id))}>
-              {id === 'snes' ? 'Selecionar pasta' : <><Icon>＋</Icon>Adicionar</>}
-            </button>
-          </div>
-          {state.settings.gameDirectories[id].length ? <ul className="directory-list">
-            {state.settings.gameDirectories[id].map(path => <li key={path}>
-              <span>{path}</span>
-              <button className="button quiet" disabled={disabled} aria-label={'Remover pasta ' + path}
-                onClick={() => run(() => desktop!.removeDirectory(id, path))}>Remover</button>
-            </li>)}
-          </ul> : <p>{id === 'snes' ? 'Selecione uma pasta para carregar as ROMs.' : id === 'pc'
+          </Box>
+          <Button variant="outlined" color="inherit" disabled={disabled} onClick={() => run(() => desktop!.openPs3FirmwarePage())}>Baixar firmware</Button>
+        </>}
+      </Card>
+      <Card component="section" aria-labelledby="directories-title" sx={{ display: 'grid', gap: 1.5, p: 2.25 }}>
+        <div>
+          <Typography id="directories-title" variant="h2" component="h3">Pastas de jogos</Typography>
+          <Typography variant="caption" component="p" sx={{ mt: .5, color: 'text.secondary' }}>As pastas atualizam a biblioteca ao salvar. Os emuladores aplicam os caminhos na próxima abertura.</Typography>
+        </div>
+        {platformIds.map(id => <Box key={id} sx={{ display: 'grid', gap: 1 }}>
+          <Divider/>
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.25 }}>
+            <Typography variant="h3" component="h4" sx={{ fontSize: 13 }}>{systems[id].name}</Typography>
+            <Button variant="outlined" color="inherit" startIcon={id === 'snes' ? undefined : <Add/>} disabled={disabled} onClick={() => run(() => desktop!.addDirectory(id))}>
+              {id === 'snes' ? 'Selecionar pasta' : 'Adicionar'}
+            </Button>
+          </Box>
+          {state.settings.gameDirectories[id].map(path => <Box key={path} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.25 }}>
+            <Typography variant="caption" sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}>{path}</Typography>
+            <Button color="error" size="small" disabled={disabled} aria-label={'Remover pasta ' + path} onClick={() => run(() => desktop!.removeDirectory(id, path))}>Remover</Button>
+          </Box>)}
+          {!state.settings.gameDirectories[id].length && <Typography variant="caption" sx={{ color: 'text.secondary' }}>{id === 'snes' ? 'Selecione uma pasta para carregar as ROMs.' : id === 'pc'
             ? 'Adicione uma pasta de instalação ou uma pasta que reúna seus jogos.'
-            : 'Nenhuma pasta extra adicionada.'}</p>}
-        </div>)}
-      </section>
-    </div>
+            : 'Nenhuma pasta extra adicionada.'}</Typography>}
+        </Box>)}
+      </Card>
+    </Box>
   </>;
 }

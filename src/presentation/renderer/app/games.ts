@@ -77,8 +77,11 @@ export type Fix =
   | { kind: 'pc-games'; label: string }
   | { kind: 'ps3-firmware'; label: string };
 
+// A warning asks for attention but does not stop the platform from working.
+export type CheckStatus = 'ok' | 'warning' | 'error';
+
 export interface Check {
-  ok: boolean;
+  status: CheckStatus;
   label: string;
   detail: string;
   fix?: Fix;
@@ -92,48 +95,53 @@ export interface PlatformHealth {
 export function platformHealth(state: Snapshot): PlatformHealth[] {
   const { settings } = state;
   const emulator = (id: typeof consoleIds[number], key: SettingKey): Check => state.installed[id]
-    ? { ok: true, label: 'Emulador detectado', detail: settings[key] }
-    : { ok: false, label: systems[id].emulator + ' não encontrado', detail: settings[key] || 'Caminho não definido',
+    ? { status: 'ok', label: 'Emulador detectado', detail: settings[key] }
+    : { status: 'error', label: systems[id].emulator + ' não encontrado', detail: settings[key] || 'Caminho não definido',
       fix: { kind: 'setting', key, label: 'Localizar' } };
   const folders = (id: PlatformId): Check => {
     const directories = settings.gameDirectories[id];
     const count = state.games.filter(game => game.console === id).length;
-    return directories.length
-      ? { ok: true, label: directories.length === 1 ? 'Pasta de jogos' : directories.length + ' pastas de jogos',
-        detail: directories[0] + ' · ' + gamesLabel(count) }
-      : { ok: true, label: 'Pasta de jogos', detail: 'Nenhuma pasta adicionada · ' + gamesLabel(count),
-        fix: { kind: 'directory', platform: id, label: 'Adicionar' } };
+    if (directories.length) {
+      return { status: 'ok', label: directories.length === 1 ? 'Pasta de jogos' : directories.length + ' pastas de jogos',
+        detail: directories[0] + ' · ' + gamesLabel(count) };
+    }
+    const fix: Fix = { kind: 'directory', platform: id, label: 'Adicionar' };
+    // Emulators have default folders, which may already hold games.
+    return count
+      ? { status: 'ok', label: 'Pasta de jogos', detail: 'Pasta padrão do emulador · ' + gamesLabel(count), fix }
+      : { status: 'warning', label: 'Pasta de jogos', detail: 'Nenhuma pasta adicionada', fix };
   };
   const bios = state.bios.some(item => item.file === settings.ps2BiosFile);
-  const missingExecutables = state.games.filter(game => game.console === 'pc' && !game.executable).length;
+  const pcGames = state.games.filter(game => game.console === 'pc');
+  const missingExecutables = pcGames.filter(game => !game.executable).length;
+  const executables: Check = !pcGames.length
+    ? { status: 'warning', label: 'Executáveis', detail: 'Nenhum jogo encontrado nas pastas' }
+    : missingExecutables
+      ? { status: 'error', label: 'Executáveis', detail: missingExecutables + (missingExecutables === 1 ? ' jogo sem executável' : ' jogos sem executável'),
+        fix: { kind: 'pc-games', label: 'Revisar' } }
+      : { status: 'ok', label: 'Executáveis', detail: 'Todos os jogos têm executável' };
   return [
     { id: 'ps2', checks: [
       emulator('ps2', 'ps2Executable'),
-      bios ? { ok: true, label: 'BIOS', detail: settings.ps2BiosFile }
-        : { ok: false, label: 'BIOS', detail: state.bios.length ? 'Escolha uma BIOS abaixo' : 'Nenhuma BIOS na pasta selecionada',
+      bios ? { status: 'ok', label: 'BIOS', detail: settings.ps2BiosFile }
+        : { status: 'error', label: 'BIOS', detail: state.bios.length ? 'Escolha uma BIOS abaixo' : 'Nenhuma BIOS na pasta selecionada',
           fix: { kind: 'setting', key: 'ps2BiosDirectory', label: 'Escolher pasta' } },
       folders('ps2'),
     ] },
     { id: 'ps3', checks: [
       emulator('ps3', 'ps3Executable'),
-      state.ps3Firmware ? { ok: true, label: 'Firmware', detail: 'Instalado no RPCS3' }
-        : { ok: !state.installed.ps3, label: 'Firmware', detail: 'Não detectado no RPCS3',
+      state.ps3Firmware ? { status: 'ok', label: 'Firmware', detail: 'Instalado no RPCS3' }
+        : { status: state.installed.ps3 ? 'error' : 'warning', label: 'Firmware', detail: 'Não detectado no RPCS3',
           fix: { kind: 'ps3-firmware', label: 'Baixar firmware' } },
       folders('ps3'),
     ] },
     { id: 'snes', checks: [emulator('snes', 'snesExecutable'), folders('snes')] },
-    { id: 'pc', checks: [
-      folders('pc'),
-      missingExecutables
-        ? { ok: false, label: 'Executáveis', detail: missingExecutables + (missingExecutables === 1 ? ' jogo sem executável' : ' jogos sem executável'),
-          fix: { kind: 'pc-games', label: 'Revisar' } }
-        : { ok: true, label: 'Executáveis', detail: 'Todos os jogos têm executável' },
-    ] },
+    { id: 'pc', checks: settings.gameDirectories.pc.length ? [folders('pc'), executables] : [folders('pc')] },
   ];
 }
 
 export function pendingChecks(state: Snapshot) {
   return platformHealth(state).flatMap(platform => platform.checks
-    .filter(check => !check.ok)
+    .filter(check => check.status === 'error')
     .map(check => ({ ...check, platform: platform.id })));
 }

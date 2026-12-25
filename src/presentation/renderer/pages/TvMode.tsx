@@ -1,14 +1,31 @@
+import Close from '@mui/icons-material/Close';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import ButtonBase from '@mui/material/ButtonBase';
+import Typography from '@mui/material/Typography';
+import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { platformIds } from '../../../domain/games';
 import type { LibraryGame, PlatformId } from '../../../domain/games';
 import type { Snapshot } from '../../../shared/desktop-api';
 import { canPlay, duration, isFavorite, platformNames, recentGames, relativeTime } from '../app/games';
 import { GameCover } from '../components/GameCover';
-import { Glyph } from '../components/Glyph';
 import { createGamepadReader, keyCommand } from '../integration/tvInput';
 import type { TvCommand } from '../integration/tvInput';
 
 type Shelf = { id: 'recent' | PlatformId; label: string; games: LibraryGame[] };
+
+function PadButton({ letter, color, children }: { letter: string; color: 'success' | 'warning' | 'error'; children: ReactNode }) {
+  return <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.25 }}>
+    <Box component="b" sx={{ display: 'grid', placeItems: 'center', width: 28, height: 28, borderRadius: '50%', bgcolor: color + '.main', color: color + '.contrastText', fontSize: 12 }}>{letter}</Box>
+    {children}
+  </Box>;
+}
+
+function ShoulderHint({ children }: { children: ReactNode }) {
+  return <Box component="span" sx={{ px: 1.1, py: .4, borderRadius: '6px', bgcolor: 'action.selected', color: 'text.secondary', fontSize: 12, fontWeight: 800 }}>{children}</Box>;
+}
 
 export function TvMode({ state, notice, disabled, play, exit, toggleFavorite }: {
   state: Snapshot; notice: string; disabled: boolean; play: (game: LibraryGame) => void; exit: () => void;
@@ -69,45 +86,64 @@ export function TvMode({ state, notice, disabled, play, exit, toggleFavorite }: 
 
   const stats = game && state.settings.playStats[game.id];
 
-  return <div className={'tv-mode ' + (game?.console ?? '')} role="application" aria-label="Modo TV">
-    <i className="tv-glow" aria-hidden="true"/>
-    <header className="tv-header">
-      <span className="tv-key-hint">LB</span>
-      <nav aria-label="Prateleiras">
-        {shelves.map((item, index) => <button key={item.id} className={item === shelf ? 'active' : ''}
-          aria-current={item === shelf ? 'true' : undefined} onClick={() => setShelfIndex(index)}>{item.label}</button>)}
-      </nav>
-      <span className="tv-key-hint">RB</span>
-      <button className="tv-exit" onClick={exit}><Glyph name="close" size={16}/>Sair do Modo TV</button>
-    </header>
-    {notice && <div className="notice error tv-notice" role="alert">{notice}</div>}
+  return <Box role="application" aria-label="Modo TV" sx={{
+    position: 'relative', isolation: 'isolate', display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden', userSelect: 'none',
+  }}>
+    <Box aria-hidden="true" sx={theme => ({
+      position: 'absolute', zIndex: -1, right: '-12vw', top: '-26vh', width: '62vw', aspectRatio: '1', borderRadius: '50%', opacity: .28,
+      border: '9vw solid ' + (game ? theme.palette.tones[game.console].glow : theme.palette.primary.main), transition: 'border-color .3s ease',
+    })}/>
+    <Box component="header" className="tv-header" sx={{ display: 'flex', alignItems: 'center', gap: 2.5, px: '5vw', pt: 3.75 }}>
+      <ShoulderHint>LB</ShoulderHint>
+      <Box component="nav" aria-label="Prateleiras" sx={{ display: 'flex', gap: .75, overflow: 'auto' }}>
+        {shelves.map((item, index) => <Button key={item.id} color="inherit" aria-current={item === shelf ? 'true' : undefined}
+          onClick={() => setShelfIndex(index)} sx={{
+            flex: 'none', px: 1.75, borderRadius: 0, borderBottom: 3, borderColor: item === shelf ? 'primary.main' : 'transparent',
+            color: item === shelf ? 'text.primary' : 'text.secondary', fontSize: 19,
+          }}>{item.label}</Button>)}
+      </Box>
+      <ShoulderHint>RB</ShoulderHint>
+      <Button variant="outlined" color="inherit" startIcon={<Close/>} onClick={exit} sx={{ ml: 'auto', bgcolor: 'background.paper' }}>Sair do Modo TV</Button>
+    </Box>
+    {notice && <Alert severity="error" sx={{ mx: '5vw', mt: 2.25, fontSize: 16 }}>{notice}</Alert>}
 
     {game ? <>
-      <section className="tv-info" aria-live="polite">
-        <span className="eyebrow">{platformNames[game.console]} · {position + 1} de {shelf.games.length}</span>
-        <h1>{game.name}</h1>
-        <p>{stats ? duration(stats.seconds) + ' jogados · ' + relativeTime(stats.lastPlayed) : 'Ainda não jogado'}
-          {isFavorite(state, game) && ' · Favorito'}</p>
-      </section>
-      <ul className="tv-shelf">
-        {shelf.games.map((item, index) => <li key={item.id} ref={index === position ? selected : undefined}
-          className={index === position ? 'selected' : ''}>
-          <button tabIndex={-1} onClick={() => index === position ? handler.current('play') : setPositions({ ...positions, [shelf.id]: index })}
-            aria-label={item.name}>
-            <GameCover game={item} favorite={isFavorite(state, item)} size={index === position ? 'large' : 'normal'}/>
-          </button>
-        </li>)}
-      </ul>
-    </> : <section className="tv-info">
-      <h1>Nenhum jogo na biblioteca</h1>
-      <p>Adicione pastas de jogos em Configurações para usar o Modo TV.</p>
-    </section>}
+      <Box component="section" aria-live="polite" sx={{ maxWidth: 720, px: '5vw', pt: '6vh' }}>
+        <Typography variant="overline" sx={{ color: 'primary.main' }}>{platformNames[game.console]} · {position + 1} de {shelf.games.length}</Typography>
+        <Typography component="h1" sx={{ mt: 1, fontSize: 'clamp(36px, 5vw, 64px)', fontWeight: 700, letterSpacing: '-.04em', lineHeight: 1.02 }}>{game.name}</Typography>
+        <Typography sx={{ mt: 1.75, color: 'text.secondary', fontSize: 18 }}>
+          {stats ? duration(stats.seconds) + ' jogados · ' + relativeTime(stats.lastPlayed) : 'Ainda não jogado'}
+          {isFavorite(state, game) && ' · Favorito'}
+        </Typography>
+      </Box>
+      <Box component="ul" sx={{
+        display: 'flex', alignItems: 'flex-end', gap: 2.75, m: 0, mt: 'auto', px: '5vw', pt: 5, pb: 4.25, overflowX: 'auto', scrollbarWidth: 'none', listStyle: 'none',
+      }}>
+        {shelf.games.map((item, index) => {
+          const active = index === position;
+          return <Box component="li" key={item.id} ref={active ? selected : undefined} sx={{
+            flex: 'none', width: active ? 'clamp(190px, 17vw, 240px)' : 'clamp(120px, 11vw, 160px)', transition: 'width .2s ease',
+            '& .cover': active ? { outline: '4px solid', outlineColor: 'text.primary', outlineOffset: 4, boxShadow: 12 } : { opacity: .78 },
+          }}>
+            <ButtonBase tabIndex={-1} aria-label={item.name} sx={{ width: '100%', borderRadius: '16px' }}
+              onClick={() => active ? handler.current('play') : setPositions({ ...positions, [shelf.id]: index })}>
+              <GameCover game={item} favorite={isFavorite(state, item)} size={active ? 'large' : 'normal'}/>
+            </ButtonBase>
+          </Box>;
+        })}
+      </Box>
+    </> : <Box component="section" sx={{ flex: 1, px: '5vw', pt: '6vh' }}>
+      <Typography component="h1" sx={{ fontSize: 'clamp(36px, 5vw, 64px)', fontWeight: 700, letterSpacing: '-.04em', lineHeight: 1.02 }}>Nenhum jogo na biblioteca</Typography>
+      <Typography sx={{ mt: 1.75, color: 'text.secondary', fontSize: 18 }}>Adicione pastas de jogos em Configurações para usar o Modo TV.</Typography>
+    </Box>}
 
-    <footer className="tv-footer">
-      <span><b className="pad-a">A</b>Jogar</span>
-      <span><b className="pad-y">Y</b>Favoritar</span>
-      <span><b className="pad-b">B</b>Voltar</span>
-      <span className="tv-footer-keys">Teclado: ← → navegar · Q / E trocar prateleira · Enter jogar · F favoritar · Esc sair</span>
-    </footer>
-  </div>;
+    <Box component="footer" sx={{
+      display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap', px: '5vw', py: 2.5, borderTop: 1, borderColor: 'divider', bgcolor: 'background.paper', fontSize: 15,
+    }}>
+      <PadButton letter="A" color="success">Jogar</PadButton>
+      <PadButton letter="Y" color="warning">Favoritar</PadButton>
+      <PadButton letter="B" color="error">Voltar</PadButton>
+      <Box component="span" sx={{ ml: 'auto', color: 'text.secondary', fontSize: 13 }}>Teclado: ← → navegar · Q / E trocar prateleira · Enter jogar · F favoritar · Esc sair</Box>
+    </Box>
+  </Box>;
 }

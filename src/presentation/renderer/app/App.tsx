@@ -1,3 +1,24 @@
+import DarkModeOutlined from '@mui/icons-material/DarkModeOutlined';
+import FolderOutlined from '@mui/icons-material/FolderOutlined';
+import GridViewOutlined from '@mui/icons-material/GridViewOutlined';
+import HomeOutlined from '@mui/icons-material/HomeOutlined';
+import InsertDriveFileOutlined from '@mui/icons-material/InsertDriveFileOutlined';
+import LightModeOutlined from '@mui/icons-material/LightModeOutlined';
+import PlayArrow from '@mui/icons-material/PlayArrow';
+import Refresh from '@mui/icons-material/Refresh';
+import Search from '@mui/icons-material/Search';
+import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
+import SmartDisplayOutlined from '@mui/icons-material/SmartDisplayOutlined';
+import StarBorder from '@mui/icons-material/StarBorder';
+import TvOutlined from '@mui/icons-material/TvOutlined';
+import Alert from '@mui/material/Alert';
+import AppBar from '@mui/material/AppBar';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import IconButton from '@mui/material/IconButton';
+import Toolbar from '@mui/material/Toolbar';
+import Typography from '@mui/material/Typography';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import { useEffect, useRef, useState } from 'react';
 import { systems } from '../../../domain/games';
 import type { ConsoleId, LibraryGame, PlatformId } from '../../../domain/games';
@@ -5,7 +26,7 @@ import type { LaunchMode, Session } from '../../../domain/session';
 import { CommandPalette } from '../components/CommandPalette';
 import type { PaletteAction } from '../components/CommandPalette';
 import { GameDetails } from '../components/GameDetails';
-import { Glyph } from '../components/Glyph';
+import { KeyHint } from '../components/Marks';
 import { Sidebar } from '../components/Sidebar';
 import type { NavTarget } from '../components/Sidebar';
 import { desktop } from '../integration/desktop';
@@ -16,10 +37,11 @@ import { LoadingScreen } from '../pages/LoadingScreen';
 import { SessionPage } from '../pages/SessionPage';
 import { SettingsPage } from '../pages/SettingsPage';
 import { TvMode } from '../pages/TvMode';
+import type { Appearance } from '../theme/appearance';
 import { pageTitles } from './navigation';
 import type { Page } from './navigation';
 
-export function App() {
+export function App({ appearance }: { appearance: Appearance }) {
   const { state, ready, error, busy, refreshing, startup, run, refresh } = useDesktopState(desktop);
   const [page, setPage] = useState<Page>('home');
   const [filter, setFilter] = useState<PlatformId | 'all'>('all');
@@ -28,6 +50,8 @@ export function App() {
   const [palette, setPalette] = useState(false);
   const [tv, setTv] = useState(false);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sidebar-collapsed') === 'true');
+  const compact = useMediaQuery('(max-width: 1100px)');
+  const narrow = useMediaQuery('(max-width: 650px)');
   // TV mode is suspended while a game runs and returns when the session ends or fails to start.
   const tvActive = tv && !state.session;
   const previousSession = useRef<Session | null>(null);
@@ -58,16 +82,12 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [page, tvActive]);
 
-  const refreshButton = desktop && <button
-    type="button"
-    className="button quiet"
-    disabled={busy || refreshing}
-    aria-busy={refreshing}
-    title="Atualizar a biblioteca e a detecção dos emuladores"
-    onClick={refresh}
-  >
-    <Glyph name="refresh" size={15}/>{refreshing ? 'Atualizando…' : 'Atualizar'}
-  </button>;
+  const refreshButton = desktop && <Button variant="outlined" color="inherit" startIcon={<Refresh/>} disabled={busy || refreshing} aria-busy={refreshing}
+    title="Atualizar a biblioteca e a detecção dos emuladores" onClick={refresh}>{refreshing ? 'Atualizando…' : 'Atualizar'}</Button>;
+  const otherMode = appearance.mode === 'dark' ? 'light' : 'dark';
+  const modeLabel = otherMode === 'light' ? 'Mudar para o modo claro' : 'Mudar para o modo escuro';
+  const ModeIcon = otherMode === 'light' ? LightModeOutlined : DarkModeOutlined;
+  const toggleMode = () => appearance.setMode(otherMode);
 
   const goToLibrary = (id?: PlatformId, favorites = false) => {
     setFilter(id ?? 'all');
@@ -92,19 +112,20 @@ export function App() {
   const current: NavTarget = page === 'library' && favoritesOnly ? 'favorites' : page;
 
   const actions: PaletteAction[] = [
-    { id: 'go-home', label: 'Ir para Início', icon: 'home', run: () => setPage('home') },
-    { id: 'go-library', label: 'Ir para Biblioteca', icon: 'library', run: () => goToLibrary() },
-    { id: 'go-favorites', label: 'Ver favoritos', icon: 'star', run: () => goToLibrary(undefined, true) },
-    { id: 'go-settings', label: 'Abrir Configurações', icon: 'gear', keywords: 'bios pastas emuladores', run: openSettings },
-    { id: 'tv', label: 'Entrar no Modo TV', icon: 'tv', keywords: 'controle sofá tela cheia', disabled: !!state.session, run: () => setTv(true) },
-    { id: 'refresh', label: 'Atualizar biblioteca', icon: 'refresh', keywords: 'detectar escanear', disabled: !desktop || refreshing, run: refresh },
-    { id: 'open-ps2', label: 'Abrir arquivo de PS2…', icon: 'file', keywords: 'iso jogo', disabled: disabled || !state.installed.ps2, run: () => choose('ps2') },
-    { id: 'open-ps3', label: 'Abrir arquivo de PS3…', icon: 'file', keywords: 'iso pkg jogo', disabled: disabled || !state.installed.ps3, run: () => choose('ps3') },
-    { id: 'open-ps3-folder', label: 'Abrir pasta de jogo de PS3…', icon: 'folder', disabled: disabled || !state.installed.ps3, run: () => choose('ps3', true) },
-    { id: 'open-snes', label: 'Abrir ROM do Super Nintendo…', icon: 'file', keywords: 'snes rom', disabled: disabled || !state.installed.snes, run: () => choose('snes') },
-    { id: 'bios', label: 'Iniciar BIOS do PS2', icon: 'session', disabled: disabled || !state.installed.ps2 || !state.settings.ps2BiosFile, run: () => launch('ps2', 'bios') },
+    { id: 'go-home', label: 'Ir para Início', icon: HomeOutlined, run: () => setPage('home') },
+    { id: 'go-library', label: 'Ir para Biblioteca', icon: GridViewOutlined, run: () => goToLibrary() },
+    { id: 'go-favorites', label: 'Ver favoritos', icon: StarBorder, run: () => goToLibrary(undefined, true) },
+    { id: 'go-settings', label: 'Abrir Configurações', icon: SettingsOutlined, keywords: 'bios pastas emuladores aparência cor', run: openSettings },
+    { id: 'mode', label: modeLabel, icon: ModeIcon, keywords: 'tema aparência cor', run: toggleMode },
+    { id: 'tv', label: 'Entrar no Modo TV', icon: TvOutlined, keywords: 'controle sofá tela cheia', disabled: !!state.session, run: () => setTv(true) },
+    { id: 'refresh', label: 'Atualizar biblioteca', icon: Refresh, keywords: 'detectar escanear', disabled: !desktop || refreshing, run: refresh },
+    { id: 'open-ps2', label: 'Abrir arquivo de PS2…', icon: InsertDriveFileOutlined, keywords: 'iso jogo', disabled: disabled || !state.installed.ps2, run: () => choose('ps2') },
+    { id: 'open-ps3', label: 'Abrir arquivo de PS3…', icon: InsertDriveFileOutlined, keywords: 'iso pkg jogo', disabled: disabled || !state.installed.ps3, run: () => choose('ps3') },
+    { id: 'open-ps3-folder', label: 'Abrir pasta de jogo de PS3…', icon: FolderOutlined, disabled: disabled || !state.installed.ps3, run: () => choose('ps3', true) },
+    { id: 'open-snes', label: 'Abrir ROM do Super Nintendo…', icon: InsertDriveFileOutlined, keywords: 'snes rom', disabled: disabled || !state.installed.snes, run: () => choose('snes') },
+    { id: 'bios', label: 'Iniciar BIOS do PS2', icon: SmartDisplayOutlined, disabled: disabled || !state.installed.ps2 || !state.settings.ps2BiosFile, run: () => launch('ps2', 'bios') },
     ...(['ps2', 'ps3', 'snes'] as const).map(id => ({
-      id: 'emu-' + id, label: 'Abrir ' + systems[id].emulator, icon: 'play' as const, keywords: systems[id].name + ' emulador',
+      id: 'emu-' + id, label: 'Abrir ' + systems[id].emulator, icon: PlayArrow, keywords: systems[id].name + ' emulador',
       disabled: disabled || !state.installed[id], run: () => launch(id, 'menu'),
     })),
   ];
@@ -113,41 +134,50 @@ export function App() {
 
   if (tvActive) return <TvMode state={state} notice={notice} disabled={disabled} play={play} exit={() => setTv(false)} toggleFavorite={toggleFavorite}/>;
 
-  return <div className={'layout' + (collapsed ? ' rail-collapsed' : '') + (page === 'session' ? ' session-layout' : '')
-    + (page === 'session' && state.session?.fullscreen && !state.session.directWindow ? ' session-fullscreen' : '')}>
-    <Sidebar current={current} navigate={navigate} state={state} ready={ready} connected={!!desktop}
-      collapsed={collapsed} toggleCollapsed={() => setCollapsed(value => !value)} openTv={() => setTv(true)}/>
-    <main className="main-panel">
-      {page !== 'session' && <header className="topbar">
-        <span className="topbar-title">{current === 'favorites' ? 'Favoritos' : pageTitles[page]}</span>
-        <button className="search-trigger" onClick={() => setPalette(true)}>
-          <Glyph name="search" size={16}/><span>Buscar jogos e ações…</span><kbd>Ctrl K</kbd>
-        </button>
-        <div className="topbar-actions">
-          {!desktop && <span className="topbar-mode">Prévia Web</span>}
-          <button className="button quiet" onClick={() => setTv(true)} disabled={!!state.session} title="Interface para controle e TV">
-            <Glyph name="tv" size={15}/>Modo TV
-          </button>
-          {refreshButton}
-        </div>
-      </header>}
-      <div className={'content' + (page === 'session' ? ' session-content' : '')}>
-        {!desktop && <div className="notice" role="status">A interface Web pode ser visualizada no navegador. Abra o EmulaGames no Windows para acessar seus emuladores.</div>}
-        {notice && <div className="notice error" role="alert">{notice}</div>}
+  const inSession = page === 'session';
+  const hidden = inSession && state.session?.fullscreen && !state.session.directWindow;
+  const railCollapsed = collapsed || narrow;
+  const rail = railCollapsed ? '76px' : compact ? '188px' : '224px';
+
+  return <Box sx={{ display: 'flex', minHeight: '100vh', ...(inSession && { height: '100vh', overflow: 'hidden' }), ...(hidden && { bgcolor: 'common.black', '& > *': { visibility: 'hidden' } }) }}>
+    <Sidebar current={current} navigate={navigate} state={state} ready={ready} connected={!!desktop} width={inSession ? 'min(' + rail + ', 19vw)' : rail}
+      collapsed={railCollapsed} toggleCollapsed={narrow ? undefined : () => setCollapsed(value => !value)} openTv={() => setTv(true)}/>
+    <Box component="main" sx={{ flex: 1, minWidth: 0, ...(inSession && { display: 'flex', flexDirection: 'column', minHeight: 0 }) }}>
+      {!inSession && <AppBar component="header" position="sticky" color="inherit" elevation={0} sx={{ bgcolor: 'background.default', borderBottom: 1, borderColor: 'divider' }}>
+        <Toolbar sx={{ gap: 1.5, px: { xs: 2, md: 4.5 } }}>
+          <Typography variant="body2" sx={{ minWidth: 92, fontWeight: 600 }}>{current === 'favorites' ? 'Favoritos' : pageTitles[page]}</Typography>
+          <Button variant="outlined" color="inherit" startIcon={<Search/>} aria-label="Buscar jogos e ações" onClick={() => setPalette(true)} sx={{
+            flex: '0 1 440px', minWidth: 0, minHeight: 40, justifyContent: 'flex-start', bgcolor: 'background.paper', color: 'text.secondary', fontWeight: 500,
+          }}>
+            <Box component="span" sx={{ flex: 1, overflow: 'hidden', textAlign: 'left', textOverflow: 'ellipsis' }}>Buscar jogos e ações…</Box>
+            {!narrow && <KeyHint>Ctrl K</KeyHint>}
+          </Button>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, ml: 'auto' }}>
+            {!desktop && !compact && <Typography variant="caption" sx={{ color: 'text.secondary' }}>Prévia Web</Typography>}
+            <IconButton aria-label={modeLabel} title={modeLabel} onClick={toggleMode}><ModeIcon fontSize="small"/></IconButton>
+            <Button variant="outlined" color="inherit" startIcon={<TvOutlined/>} onClick={() => setTv(true)} disabled={!!state.session} title="Interface para controle e TV">Modo TV</Button>
+            {refreshButton}
+          </Box>
+        </Toolbar>
+      </AppBar>}
+      <Box sx={inSession ? { display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, px: 2, pt: 1.75, pb: 2 }
+        : { maxWidth: 1420, mx: 'auto', px: { xs: 2, md: 4.5 }, pt: 3.75, pb: 5 }}>
+        {!desktop && <Alert severity="info" role="status" sx={{ mb: 1.75 }}>A interface Web pode ser visualizada no navegador. Abra o EmulaGames no Windows para acessar seus emuladores.</Alert>}
+        {notice && <Alert severity="error" sx={{ mb: 1.75 }}>{notice}</Alert>}
         {page === 'home' && <HomePage state={state} ready={ready} disabled={disabled} goToLibrary={goToLibrary} openSettings={openSettings}
           launch={launch} choose={choose} play={play} openDetails={openDetails}/>}
         {page === 'library' && <LibraryPage state={state} filter={filter} setFilter={setFilter}
           favoritesOnly={favoritesOnly} setFavoritesOnly={setFavoritesOnly} disabled={disabled}
           pcDisabled={!desktop || busy} openSettings={openSettings} choose={choose} play={play} openDetails={openDetails}/>}
         {page === 'settings' && <SettingsPage state={state} ready={ready} busy={busy} run={run} desktop={desktop}
-          reviewPcGames={() => goToLibrary('pc')}/>}
-        {page === 'session' && state.session && desktop && <SessionPage session={state.session} busy={busy} run={run} refreshButton={refreshButton} desktop={desktop}/>}
-      </div>
-    </main>
-    {details && page !== 'session' && <GameDetails game={details} state={state} disabled={disabled} pcDisabled={!desktop || busy}
+          reviewPcGames={() => goToLibrary('pc')} appearance={appearance}/>}
+        {inSession && state.session && desktop && <SessionPage session={state.session} busy={busy} run={run} refreshButton={refreshButton} desktop={desktop}/>}
+      </Box>
+    </Box>
+    {details && !inSession && <GameDetails game={details} state={state} disabled={disabled} pcDisabled={!desktop || busy}
       close={() => setDetailsId(null)} play={play} toggleFavorite={toggleFavorite} showInFolder={showInFolder}
       choosePcExecutable={choosePcExecutable}/>}
-    {palette && page !== 'session' && <CommandPalette state={state} disabled={disabled} actions={actions}
+    {palette && !inSession && <CommandPalette state={state} disabled={disabled} actions={actions}
       close={() => setPalette(false)} play={play} openDetails={openDetails}/>}
-  </div>;
+  </Box>;
 }

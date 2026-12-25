@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { pendingChecks, platformHealth } from '../src/presentation/renderer/app/games';
+import { id, makeState } from './helpers';
+
+const pcGame = (letter: string, executable: string | null) => ({
+  id: id(letter), console: 'pc' as const, name: 'Jogo ' + letter, path: 'C:\\Jogos\\' + letter, executable,
+});
+const checks = (state: ReturnType<typeof makeState>, platform: string) =>
+  platformHealth(state).find(item => item.id === platform)!.checks;
+
+test('plataforma sem pasta de jogos recebe um aviso que não conta como pendência', () => {
+  const state = makeState();
+  for (const platform of ['ps2', 'ps3', 'snes', 'pc']) {
+    assert.equal(checks(state, platform).find(check => check.label === 'Pasta de jogos')?.status, 'warning', platform);
+  }
+  assert.ok(pendingChecks(state).every(check => check.label !== 'Pasta de jogos'));
+  state.settings.gameDirectories.ps2 = ['C:\\Jogos'];
+  assert.equal(checks(state, 'ps2').at(-1)?.status, 'ok');
+});
+
+test('jogos na pasta padrão do emulador dispensam o aviso', () => {
+  const state = makeState();
+  state.games = [{ id: id('a'), console: 'ps2', name: 'Jogo', format: 'iso', path: 'C:\\jogos\\a.iso' }];
+  assert.equal(checks(state, 'ps2').at(-1)?.status, 'ok');
+});
+
+test('executáveis de PC só aparecem depois de adicionar uma pasta', () => {
+  const state = makeState();
+  const executables = () => checks(state, 'pc').find(check => check.label === 'Executáveis');
+  assert.equal(executables(), undefined);
+  state.settings.gameDirectories.pc = ['C:\\Jogos'];
+  assert.equal(executables()?.status, 'warning');
+  state.games = [pcGame('a', 'C:\\Jogos\\a\\a.exe')];
+  assert.deepEqual([executables()?.status, executables()?.detail], ['ok', 'Todos os jogos têm executável']);
+  state.games.push(pcGame('b', null));
+  assert.deepEqual([executables()?.status, executables()?.detail], ['error', '1 jogo sem executável']);
+});

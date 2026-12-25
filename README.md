@@ -1,6 +1,6 @@
 # EmulaGames
 
-Biblioteca local de jogos de PC, PlayStation 2, PlayStation 3 e Super Nintendo no Windows 10/11 x64. A interface usa React, HTML, CSS e TypeScript. A lógica do aplicativo usa TypeScript. Os scripts de compilação usam JavaScript e a integração com janelas do Windows usa C#.
+Biblioteca local de jogos de PC, PlayStation 2, PlayStation 3 e Super Nintendo no Windows 10/11 x64. A interface usa React, MUI e TypeScript. A lógica do aplicativo usa TypeScript. Os scripts de compilação usam JavaScript e a integração com janelas do Windows usa C#.
 
 ## Executar
 
@@ -40,6 +40,12 @@ O EmulaGames usa o perfil `%APPDATA%\EmulaGames` por padrão. Se já existir um 
 - **Biblioteca** permite filtrar por console, buscar jogos e abrir arquivos. Para PS3 também é possível abrir uma pasta de disco com `PS3_GAME`.
 - **Jogos de PC** aparecem após adicionar suas pastas em **Configurações → Pastas de jogos → Jogos de PC**. Você pode selecionar cada pasta de instalação ou a pasta que as reúne. A biblioteca agrupa os executáveis por pasta e escolhe automaticamente quando encontra um único candidato. Use **Selecionar executável** ou **Trocar executável** para definir manualmente o arquivo a abrir.
 
+## Aparência
+
+Em **Configurações → Aparência**, escolha o modo claro ou escuro e a cor do programa: azul, roxo, verde, vermelho ou laranja. O botão no topo da janela também alterna entre os modos. A escolha fica salva neste computador.
+
+Nas plataformas, o sinal amarelo indica um aviso, como uma pasta de jogos ainda não adicionada. O sinal vermelho indica algo que impede o uso, como um emulador não encontrado.
+
 ## Sessão de jogo
 
 **Jogar** abre a sessão dentro do EmulaGames para jogos de PC e de console. A barra da sessão mostra o tamanho da imagem e oferece controles para minimizar, maximizar, restaurar e usar tela cheia. Arraste as bordas da janela do EmulaGames para redimensionar o painel. **Tela cheia** usa toda a área do monitor para o jogo, inclusive nos modos de escala. Pressione **F11** para voltar à exibição anterior.
@@ -60,7 +66,7 @@ O código-fonte pode ser transferido e usado com outras instalações. Os caminh
 - `src/infrastructure/games` separa catálogo e lançamento de PC e consoles. Os perfis e os formatos próprios dos emuladores ficam em `consoles/ps2`, `consoles/ps3` e `consoles/snes`.
 - `src/infrastructure/settings` carrega e grava as preferências locais. `src/infrastructure/windows` inicia processos e reúne a ponte Win32 e o lançador portátil.
 - `src/presentation/desktop` inicia o Electron e conecta as ações da interface aos casos de uso. `src/shared/desktop-api.ts` define o contrato dessa comunicação.
-- `src/presentation/renderer` separa telas, componentes, integração da interface e recursos gráficos. Dentro de `styles`, o tema, o layout, os componentes, as telas e as regras responsivas têm arquivos próprios.
+- `src/presentation/renderer` separa telas, componentes, integração da interface e recursos gráficos. A interface usa os componentes do MUI. `theme/theme.ts` define as cores e os estilos comuns, e `theme/appearance.ts` guarda o modo e a cor escolhidos.
 - `tests` contém os testes automatizados, executados com `npm test`.
 - `scripts` compila e empacota o aplicativo. `scripts/design/controller-icon.ps1` permite regenerar os ícones da marca.
 
