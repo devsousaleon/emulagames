@@ -1,49 +1,50 @@
-# EmulaGames
+<div align="center">
+  <img src="src/presentation/renderer/assets/brand/controller.png" alt="" width="96">
+  <h1>EmulaGames</h1>
+  <p>Biblioteca local de jogos de PC, PlayStation 2, PlayStation 3 e Super Nintendo para Windows 10 e 11 (x64).</p>
+</div>
 
-Biblioteca local de jogos de PC, PlayStation 2, PlayStation 3 e Super Nintendo no Windows 10/11 x64. A interface usa React, MUI e TypeScript. A lógica do aplicativo usa TypeScript. Os scripts de compilação usam JavaScript e a integração com janelas do Windows usa C#.
+![Tela inicial do EmulaGames com o último jogo, os jogados recentemente e as plataformas](docs/images/inicio.png)
 
-## Executar
+## Recursos
 
-Abra `dist/EmulaGames.exe` no Windows x64. O executável portátil inclui o Electron e usa as instalações de emuladores configuradas na aplicação.
+- **Biblioteca única** com busca, filtro por plataforma, favoritos, ordenação e exibição em grade ou lista.
+- **Sessão integrada**: o jogo abre dentro do EmulaGames, com modos de escala e tela cheia.
+- **Continuar jogando** com o último jogo, o tempo jogado e os jogos recentes.
+- **Modo TV** em tela cheia, para controle ou teclado.
+- **Busca rápida** de jogos e ações com **Ctrl K**.
+- **Diagnóstico das plataformas** em Configurações, com o que falta e como resolver.
+- **Aparência** clara ou escura, com cinco cores.
+- **Atualização automática** pelo GitHub Releases, com verificação do arquivo.
 
-A tela de abertura acompanha a extração dos arquivos, a inicialização do Chromium e a leitura das configurações e do catálogo.
+| Biblioteca | Modo TV |
+| --- | --- |
+| ![Biblioteca com jogos de todas as plataformas em grade](docs/images/biblioteca.png) | ![Modo TV com a prateleira de jogos recentes](docs/images/modo-tv.png) |
+| **Configurações** | **Modo claro** |
+| ![Configurações com aparência, atualização e diagnóstico das plataformas](docs/images/configuracoes.png) | ![Tela inicial no modo claro com a cor azul](docs/images/modo-claro.png) |
 
-## Gerar o executável portátil
+As imagens usam uma biblioteca de demonstração. Jogos, BIOS, firmware e emuladores não acompanham o EmulaGames.
 
-```powershell
-npm ci
-npm run build:windows
-```
+## Instalar
 
-O comando gera `dist/EmulaGames.exe`. A cada compilação bem-sucedida, a pasta `dist` é substituída pelo novo executável.
+1. Baixe `EmulaGames.exe` em [Releases](https://github.com/devsousaleon/emulagames/releases/latest).
+2. Guarde o arquivo em uma pasta em que você possa gravar, para que as atualizações funcionem, e abra-o. Não há instalador.
+3. Em **Configurações**, indique os emuladores, a BIOS do PS2 e as pastas de jogos.
 
-## Atualização automática
+O executável não tem assinatura digital, e o Windows pode mostrar um aviso na primeira abertura. A tela de abertura acompanha a extração dos arquivos, a inicialização do Chromium e a leitura das configurações e do catálogo.
 
-O executável portátil procura uma versão nova nas Releases do GitHub logo depois de abrir e a cada seis horas. A procura não começa durante um jogo. O download ocorre em segundo plano, e o arquivo só é aceito quando o tamanho e o SHA-256 correspondem aos informados pelo GitHub. A versão nova é instalada quando você fecha o aplicativo, ou na hora com **Reiniciar agora**, que fica indisponível durante um jogo. **Configurações → Atualização do EmulaGames** mostra a situação e permite procurar manualmente.
+## Plataformas
 
-Para publicar uma versão:
-
-1. Aumente `version` em `package.json` e execute `npm run build:windows`.
-2. Crie no GitHub uma Release com a tag `vX.Y.Z`, igual à versão, e anexe `dist/EmulaGames.exe` com esse mesmo nome. Rascunhos e pré-lançamentos são ignorados.
-
-O repositório das Releases é definido por `updateRepository` em `src/infrastructure/updates/github-releases.ts`. Executáveis gerados antes deste recurso precisam ser trocados manualmente uma vez. A troca exige permissão de escrita na pasta do executável.
-
-Se o repositório for privado, informe um código de acesso do GitHub em **Configurações → Atualização do EmulaGames**. Use um *fine-grained personal access token* limitado a esse repositório, com a permissão **Contents: Read-only**. O código é criptografado para o seu usuário do Windows, em `github-access.bin` no perfil do aplicativo, e é enviado somente a `api.github.com`. Quem mais usar o aplicativo com um repositório privado precisa de um código próprio.
-
-## Desenvolver
-
-Na pasta do projeto, com Node.js 24 ou superior:
-
-```powershell
-npm ci
-npm run dev
-```
-
-Depois da compilação, `npm start` abre a aplicação diretamente. `npm run web` serve a prévia da interface em `http://127.0.0.1:4173`. O acesso às instalações e a emulação funcionam no aplicativo Windows.
+| Plataforma | Emulador | Formatos |
+| --- | --- | --- |
+| PlayStation 2 | PCSX2 | `iso`, `chd`, `cso`, `zso`, `gz`, `bin`, `img`, `mdf`, `elf`, `dump` |
+| PlayStation 3 | RPCS3 | `iso`, `bin`, `elf`, `self` e pastas de disco com `PS3_GAME` |
+| Super Nintendo | ZSNES | `sfc`, `smc`, `fig`, `swc`, `zip`, `gz`, `jma` |
+| Windows | Nenhum | Executáveis `exe` |
 
 ## Emuladores e biblioteca
 
-O EmulaGames usa o perfil `%APPDATA%\EmulaGames` por padrão. Se já existir um perfil em `%APPDATA%\Estação Play`, o aplicativo continua usando esse perfil para preservar as configurações, os cartões de memória e os saves.
+Os caminhos abaixo são os padrões. Todos podem ser trocados em **Configurações**.
 
 - **PCSX2** usa o executável local em `Desktop\Arquivos\emulador ps2\PlayStation 2`. Na primeira abertura, o EmulaGames cria um perfil portátil próprio na subpasta `pcsx2` do perfil do aplicativo. Configurações, cartões de memória e saves desse perfil ficam separados da instalação anterior.
 - **BIOS do PS2** é detectada em `Desktop\Arquivos\emulador ps2\BIOS`. A seleção inicial é `scph39001.bin` (América do Norte). Em **Configurações**, é possível selecionar outra imagem detectada. **Iniciar BIOS** abre o menu do console e **Abrir emulador** abre a interface nativa do PCSX2 com a mesma BIOS configurada.
@@ -52,12 +53,6 @@ O EmulaGames usa o perfil `%APPDATA%\EmulaGames` por padrão. Se já existir um 
 - **Pastas de jogos** são aplicadas na próxima abertura do emulador. O PCSX2 recebe pastas recursivas no perfil do EmulaGames. O RPCS3 recebe os jogos externos identificados por número de série no arquivo `config/games.yml`. O ZSNES recebe a pasta inicial em `zsnesw.cfg`.
 - **Biblioteca** permite filtrar por console, buscar jogos e abrir arquivos. Para PS3 também é possível abrir uma pasta de disco com `PS3_GAME`.
 - **Jogos de PC** aparecem após adicionar suas pastas em **Configurações → Pastas de jogos → Jogos de PC**. Você pode selecionar cada pasta de instalação ou a pasta que as reúne. A biblioteca agrupa os executáveis por pasta e escolhe automaticamente quando encontra um único candidato. Use **Selecionar executável** ou **Trocar executável** para definir manualmente o arquivo a abrir.
-
-## Aparência
-
-Em **Configurações → Aparência**, escolha o modo claro ou escuro e a cor do programa: azul, roxo, verde, vermelho ou laranja. O botão no topo da janela também alterna entre os modos. A escolha fica salva neste computador.
-
-Nas plataformas, o sinal amarelo indica um aviso, como uma pasta de jogos ainda não adicionada. O sinal vermelho indica algo que impede o uso, como um emulador não encontrado.
 
 ## Sessão de jogo
 
@@ -70,23 +65,77 @@ Nas plataformas, o sinal amarelo indica um aviso, como uma pasta de jogos ainda 
 
 O EmulaGames guarda a exibição selecionada para cada jogo. Os modos de escala usam a composição de janelas do Windows. A compatibilidade da imagem e dos comandos varia conforme o modo de vídeo e o método de entrada do jogo. Para jogos de PC, comece no modo janela do próprio jogo. **Destacar** restaura a janela original quando o jogo abre um diálogo separado ou exige um modo de vídeo incompatível com a integração.
 
-O código-fonte pode ser transferido e usado com outras instalações. Os caminhos de executáveis e da BIOS podem ser selecionados em **Configurações**.
+## Modo TV
 
-## Estrutura
+Abra pelo menu lateral ou pelo botão **Modo TV**. Ele fica suspenso durante um jogo e volta quando a sessão termina.
 
-- `src/domain` contém os modelos de jogos, configurações e sessões. Essa camada é independente de React, Electron e Windows.
-- `src/application` coordena a atualização da biblioteca, a gravação das preferências e o ciclo de vida das sessões por meio de operações fornecidas pelos adaptadores.
+| Ação | Controle | Teclado |
+| --- | --- | --- |
+| Navegar pelos jogos | Direcional ou analógico esquerdo | ← → |
+| Trocar de prateleira | LB / RB | Q / E ou Page Up / Page Down |
+| Jogar | A | Enter ou Espaço |
+| Favoritar | Y | F |
+| Sair | B | Esc ou Backspace |
+
+## Aparência
+
+Em **Configurações → Aparência**, escolha o modo claro ou escuro e a cor do programa: azul, roxo, verde, vermelho ou laranja. O botão no topo da janela também alterna entre os modos. A escolha fica salva neste computador.
+
+Nas plataformas, o sinal amarelo indica um aviso, como uma pasta de jogos ainda não adicionada. O sinal vermelho indica algo que impede o uso, como um emulador não encontrado.
+
+## Atualização automática
+
+O executável portátil procura uma versão nova nas Releases do GitHub logo depois de abrir e a cada seis horas. A procura não começa durante um jogo. O download ocorre em segundo plano, e o arquivo só é aceito quando o tamanho e o SHA-256 correspondem aos informados pelo GitHub. A versão nova é instalada quando você fecha o aplicativo, ou na hora com **Reiniciar agora**, que fica indisponível durante um jogo. **Configurações → Atualização do EmulaGames** mostra a situação e permite procurar manualmente.
+
+A troca exige permissão de escrita na pasta do executável. Executáveis gerados antes deste recurso precisam ser trocados manualmente uma vez.
+
+### Repositório privado
+
+Se o repositório for privado, informe um código de acesso do GitHub em **Configurações → Atualização do EmulaGames**. Use um *fine-grained personal access token* limitado a esse repositório, com a permissão **Contents: Read-only**. O código é criptografado para o seu usuário do Windows, em `github-access.bin` no perfil do aplicativo, e é enviado somente a `api.github.com`. Quem mais usar o aplicativo com um repositório privado precisa de um código próprio.
+
+## Dados do aplicativo
+
+O perfil fica em `%APPDATA%\EmulaGames`, ou em `%APPDATA%\Estação Play` se essa pasta já existir. Ele guarda as preferências em `settings.json`, com uma cópia de segurança em `settings.json.bak`, e os perfis próprios do PCSX2 e do ZSNES, com cartões de memória e saves. Trocar ou apagar o `EmulaGames.exe` não altera esses dados.
+
+## Desenvolver
+
+Requer Windows x64 e Node.js 24 ou superior.
+
+```powershell
+npm ci
+npm run dev
+```
+
+| Comando | O que faz |
+| --- | --- |
+| `npm run dev` | Compila e abre o aplicativo |
+| `npm start` | Abre a última compilação |
+| `npm run web` | Serve a prévia da interface em `http://127.0.0.1:4173`; com `?demo`, usa uma biblioteca fictícia |
+| `npm run typecheck` | Verifica os tipos |
+| `npm test` | Executa os testes automatizados |
+| `npm run build` | Compila em `build-app` |
+| `npm run build:windows` | Gera o executável portátil em `dist/EmulaGames.exe` |
+
+As pastas `build-app`, `dist` e `dist-web` são geradas pelos comandos e ficam fora do Git. Cada `build:windows` bem-sucedido substitui a pasta `dist`. A emulação e o acesso às instalações funcionam só no aplicativo Windows, e as atualizações, só no executável portátil.
+
+### Publicar uma versão
+
+1. Aumente `version` em `package.json` e execute `npm run build:windows`.
+2. Crie no GitHub uma Release com a tag `vX.Y.Z`, igual à versão, e anexe `dist/EmulaGames.exe` com esse mesmo nome. Rascunhos e pré-lançamentos são ignorados.
+
+O repositório das Releases é definido por `updateRepository` em `src/infrastructure/updates/github-releases.ts`.
+
+### Estrutura
+
+- `src/domain` contém os modelos de jogos, configurações, sessões e atualizações. Essa camada é independente de React, Electron e Windows.
+- `src/application` coordena a atualização da biblioteca, a gravação das preferências, o ciclo de vida das sessões e a atualização do aplicativo por meio de operações fornecidas pelos adaptadores.
 - `src/infrastructure/games` separa catálogo e lançamento de PC e consoles. Os perfis e os formatos próprios dos emuladores ficam em `consoles/ps2`, `consoles/ps3` e `consoles/snes`.
 - `src/infrastructure/settings` carrega e grava as preferências locais. `src/infrastructure/windows` inicia processos e reúne a ponte Win32 e o lançador portátil.
 - `src/presentation/desktop` inicia o Electron e conecta as ações da interface aos casos de uso. `src/shared/desktop-api.ts` define o contrato dessa comunicação.
 - `src/presentation/renderer` separa telas, componentes, integração da interface e recursos gráficos. A interface usa os componentes do MUI. `theme/theme.ts` define as cores e os estilos comuns, e `theme/appearance.ts` guarda o modo e a cor escolhidos.
-- `tests` contém os testes automatizados, executados com `npm test`.
+- `src/infrastructure/updates` consulta e baixa as Releases, confere os arquivos e guarda o código de acesso.
+- `tests` contém os testes automatizados.
 - `scripts` compila e empacota o aplicativo. `scripts/design/controller-icon.ps1` permite regenerar os ícones da marca.
+- `docs/images` contém as imagens deste arquivo.
 
 Os casos de uso recebem os adaptadores no ponto de inicialização do Electron.
-
-```powershell
-npm run typecheck
-npm test
-npm run build
-```
