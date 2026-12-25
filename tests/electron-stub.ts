@@ -10,4 +10,5 @@ export const ipcMain = {
 export const dialog = {
   showOpenDialog: async () => ({ canceled: false, filePaths: [picker.path] }),
 };
-export const shell = { showItemInFolder() {} };
+export const opened: string[] = [];
+export const shell = { showItemInFolder() {}, openExternal: async (url: string) => { opened.push(url); } };

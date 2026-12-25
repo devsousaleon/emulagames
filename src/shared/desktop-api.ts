@@ -17,6 +17,7 @@ export interface DesktopApi {
   refresh(): Promise<void>;
   pickSetting(key: SettingKey): Promise<void>;
   setBios(file: string): Promise<void>;
+  openPs3FirmwarePage(): Promise<void>;
   addDirectory(platform: PlatformId): Promise<void>;
   removeDirectory(platform: PlatformId, directory: string): Promise<void>;
   choosePcExecutable(gameId: string): Promise<void>;

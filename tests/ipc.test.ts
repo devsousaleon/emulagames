@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { createGameLibrary } from '../src/application/library/game-library';
 import { registerDesktopHandlers } from '../src/presentation/desktop/ipc';
 import type { Snapshot } from '../src/shared/desktop-api';
-import { handlers, picker } from './electron-stub';
+import { handlers, opened, picker } from './electron-stub';
 import { id, makeState, temporaryDirectory } from './helpers';
 
 const played = { [id('b')]: { lastPlayed: 1, seconds: 60 } };
@@ -28,6 +28,12 @@ async function invokeDuringWrite(state: Snapshot, channel: string, ...args: unkn
   await pending;
   assert.deepEqual(state.settings.playStats, played);
 }
+
+test('a ajuda do firmware do PS3 abre o site oficial da PlayStation', async () => {
+  await invokeDuringWrite(makeState(), 'open-ps3-firmware-page');
+  assert.equal(opened.length, 1);
+  assert.equal(new URL(opened[0]).origin, 'https://www.playstation.com');
+});
 
 test('trocar a BIOS preserva gravações pendentes', async () => {
   const state = makeState();

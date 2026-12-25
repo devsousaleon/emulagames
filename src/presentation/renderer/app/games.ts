@@ -74,7 +74,8 @@ export function gamesLabel(count: number) {
 export type Fix =
   | { kind: 'setting'; key: SettingKey; label: string }
   | { kind: 'directory'; platform: PlatformId; label: string }
-  | { kind: 'pc-games'; label: string };
+  | { kind: 'pc-games'; label: string }
+  | { kind: 'ps3-firmware'; label: string };
 
 export interface Check {
   ok: boolean;
@@ -116,7 +117,8 @@ export function platformHealth(state: Snapshot): PlatformHealth[] {
     { id: 'ps3', checks: [
       emulator('ps3', 'ps3Executable'),
       state.ps3Firmware ? { ok: true, label: 'Firmware', detail: 'Instalado no RPCS3' }
-        : { ok: !state.installed.ps3, label: 'Firmware', detail: 'Não detectado. Instale pelo menu do RPCS3' },
+        : { ok: !state.installed.ps3, label: 'Firmware', detail: 'Não detectado no RPCS3',
+          fix: { kind: 'ps3-firmware', label: 'Baixar firmware' } },
       folders('ps3'),
     ] },
     { id: 'snes', checks: [emulator('snes', 'snesExecutable'), folders('snes')] },

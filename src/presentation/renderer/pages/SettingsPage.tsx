@@ -26,6 +26,7 @@ export function SettingsPage({ state, ready, busy, run, desktop, reviewPcGames }
   const fix = (item: Fix) => {
     if (item.kind === 'pc-games') reviewPcGames();
     else if (item.kind === 'setting') run(() => desktop!.pickSetting(item.key));
+    else if (item.kind === 'ps3-firmware') run(() => desktop!.openPs3FirmwarePage());
     else run(() => desktop!.addDirectory(item.platform));
   };
 
@@ -84,8 +85,16 @@ export function SettingsPage({ state, ready, busy, run, desktop, reviewPcGames }
           </select>
         </label>
         <p className="firmware-status"><span className={'status-dot' + (state.ps3Firmware ? ' green' : '')}/>
-          {state.ps3Firmware ? 'Firmware do PS3 detectado' : 'Firmware do PS3 não detectado. Instale pelo menu do RPCS3.'}
+          {state.ps3Firmware ? 'Firmware do PS3 detectado' : 'Firmware do PS3 não detectado'}
         </p>
+        {!state.ps3Firmware && <div className="firmware-help">
+          <ol>
+            <li>No site da PlayStation, abra <strong>Atualizar usando um computador</strong> e clique em <strong>Baixar atualização do PS3</strong>.</li>
+            <li>No RPCS3, abra <strong>File → Install Firmware</strong> e selecione o arquivo PS3UPDAT.PUP.</li>
+            <li>Volte aqui e clique em <strong>Detectar novamente</strong>.</li>
+          </ol>
+          <button className="button quiet" disabled={disabled} onClick={() => run(() => desktop!.openPs3FirmwarePage())}>Baixar firmware</button>
+        </div>}
       </section>
       <section className="settings-card" aria-labelledby="directories-title">
         <h2 id="directories-title">Pastas de jogos</h2>

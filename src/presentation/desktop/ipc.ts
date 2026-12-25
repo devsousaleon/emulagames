@@ -18,6 +18,7 @@ import type { Snapshot, StartupProgress } from '../../shared/desktop-api';
 
 const snesRomSuggestion = 'C:\\Games\\Super Nintendo\\Roms';
 const pcGameSuggestion = 'C:\\Games';
+const ps3FirmwarePage = 'https://www.playstation.com/pt-br/support/hardware/ps3/system-software/';
 
 export function registerDesktopHandlers({
   window, viewUrl, state, userData, library, sessions, getStartup, publish,
@@ -72,6 +73,7 @@ export function registerDesktopHandlers({
     await saveSettings(settings => ({ ...settings, ps2BiosFile: file }));
     publish();
   });
+  register('open-ps3-firmware-page', () => shell.openExternal(ps3FirmwarePage));
   register('add-directory', async id => {
     if (!isPlatform(id)) throw new Error('Plataforma inválida.');
     const result = await dialog.showOpenDialog(window, {

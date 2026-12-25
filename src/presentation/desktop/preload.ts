@@ -7,6 +7,7 @@ const desktop: DesktopApi = {
   refresh: () => ipcRenderer.invoke('arcade:refresh'),
   pickSetting: key => ipcRenderer.invoke('arcade:pick-setting', key),
   setBios: file => ipcRenderer.invoke('arcade:set-bios', file),
+  openPs3FirmwarePage: () => ipcRenderer.invoke('arcade:open-ps3-firmware-page'),
   addDirectory: id => ipcRenderer.invoke('arcade:add-directory', id),
   removeDirectory: (id, directory) => ipcRenderer.invoke('arcade:remove-directory', id, directory),
   choosePcExecutable: id => ipcRenderer.invoke('arcade:choose-pc-executable', id),
