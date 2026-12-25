@@ -18,15 +18,18 @@ import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
 import Toolbar from '@mui/material/Toolbar';
 import Typography from '@mui/material/Typography';
+import { alpha } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useEffect, useRef, useState } from 'react';
 import { systems } from '../../../domain/games';
 import type { ConsoleId, LibraryGame, PlatformId } from '../../../domain/games';
 import type { LaunchMode, Session } from '../../../domain/session';
+import { AnimatedBackground } from '../components/AnimatedBackground';
 import { CommandPalette } from '../components/CommandPalette';
 import type { PaletteAction } from '../components/CommandPalette';
 import { GameDetails } from '../components/GameDetails';
 import { KeyHint } from '../components/Marks';
+import { PageTransition } from '../components/PageTransition';
 import { Sidebar } from '../components/Sidebar';
 import type { NavTarget } from '../components/Sidebar';
 import { desktop } from '../integration/desktop';
@@ -139,11 +142,14 @@ export function App({ appearance }: { appearance: Appearance }) {
   const railCollapsed = collapsed || narrow;
   const rail = railCollapsed ? '76px' : compact ? '188px' : '224px';
 
-  return <Box sx={{ display: 'flex', minHeight: '100vh', ...(inSession && { height: '100vh', overflow: 'hidden' }), ...(hidden && { bgcolor: 'common.black', '& > *': { visibility: 'hidden' } }) }}>
+  return <Box sx={{ display: 'flex', isolation: 'isolate', minHeight: '100vh', ...(inSession && { height: '100vh', overflow: 'hidden' }), ...(hidden && { bgcolor: 'common.black', '& > *': { visibility: 'hidden' } }) }}>
+    {!inSession && <AnimatedBackground paused={!!state.session}/>}
     <Sidebar current={current} navigate={navigate} state={state} ready={ready} connected={!!desktop} width={inSession ? 'min(' + rail + ', 19vw)' : rail}
       collapsed={railCollapsed} toggleCollapsed={narrow ? undefined : () => setCollapsed(value => !value)} openTv={() => setTv(true)}/>
-    <Box component="main" sx={{ flex: 1, minWidth: 0, ...(inSession && { display: 'flex', flexDirection: 'column', minHeight: 0 }) }}>
-      {!inSession && <AppBar component="header" position="sticky" color="inherit" elevation={0} sx={{ bgcolor: 'background.default', borderBottom: 1, borderColor: 'divider' }}>
+    <Box component="main" sx={{ flex: 1, minWidth: 0, overflow: 'clip', ...(inSession && { display: 'flex', flexDirection: 'column', minHeight: 0 }) }}>
+      {!inSession && <AppBar component="header" position="sticky" color="inherit" elevation={0} sx={theme => ({
+        bgcolor: alpha(theme.palette.background.default, .78), backdropFilter: 'blur(14px)', borderBottom: 1, borderColor: 'divider',
+      })}>
         <Toolbar sx={{ gap: 1.5, px: { xs: 2, md: 4.5 } }}>
           <Typography variant="body2" sx={{ minWidth: 92, fontWeight: 600 }}>{current === 'favorites' ? 'Favoritos' : pageTitles[page]}</Typography>
           <Button variant="outlined" color="inherit" startIcon={<Search/>} aria-label="Buscar jogos e ações" onClick={() => setPalette(true)} sx={{
@@ -164,14 +170,16 @@ export function App({ appearance }: { appearance: Appearance }) {
         : { maxWidth: 1420, mx: 'auto', px: { xs: 2, md: 4.5 }, pt: 3.75, pb: 5 }}>
         {!desktop && <Alert severity="info" role="status" sx={{ mb: 1.75 }}>A interface Web pode ser visualizada no navegador. Abra o EmulaGames no Windows para acessar seus emuladores.</Alert>}
         {notice && <Alert severity="error" sx={{ mb: 1.75 }}>{notice}</Alert>}
-        {page === 'home' && <HomePage state={state} ready={ready} disabled={disabled} goToLibrary={goToLibrary} openSettings={openSettings}
-          launch={launch} choose={choose} play={play} openDetails={openDetails}/>}
-        {page === 'library' && <LibraryPage state={state} filter={filter} setFilter={setFilter}
-          favoritesOnly={favoritesOnly} setFavoritesOnly={setFavoritesOnly} disabled={disabled}
-          pcDisabled={!desktop || busy} openSettings={openSettings} choose={choose} play={play} openDetails={openDetails}/>}
-        {page === 'settings' && <SettingsPage state={state} ready={ready} busy={busy} run={run} desktop={desktop}
-          reviewPcGames={() => goToLibrary('pc')} appearance={appearance}/>}
-        {inSession && state.session && desktop && <SessionPage session={state.session} busy={busy} run={run} refreshButton={refreshButton} desktop={desktop}/>}
+        <PageTransition current={current}>
+          {page === 'home' && <HomePage state={state} ready={ready} disabled={disabled} goToLibrary={goToLibrary} openSettings={openSettings}
+            launch={launch} choose={choose} play={play} openDetails={openDetails}/>}
+          {page === 'library' && <LibraryPage state={state} filter={filter} setFilter={setFilter}
+            favoritesOnly={favoritesOnly} setFavoritesOnly={setFavoritesOnly} disabled={disabled}
+            pcDisabled={!desktop || busy} openSettings={openSettings} choose={choose} play={play} openDetails={openDetails}/>}
+          {page === 'settings' && <SettingsPage state={state} ready={ready} busy={busy} run={run} desktop={desktop}
+            reviewPcGames={() => goToLibrary('pc')} appearance={appearance}/>}
+          {inSession && state.session && desktop && <SessionPage session={state.session} busy={busy} run={run} refreshButton={refreshButton} desktop={desktop}/>}
+        </PageTransition>
       </Box>
     </Box>
     {details && !inSession && <GameDetails game={details} state={state} disabled={disabled} pcDisabled={!desktop || busy}
