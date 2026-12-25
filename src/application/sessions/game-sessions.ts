@@ -329,6 +329,7 @@ export function createGameSessions(
   }
 
   return {
+    active: () => launching || session !== null,
     launch, stop, attach, detach: () => sendBridge('detach'), setDisplayMode, windowAction,
     setViewport, leaveFullscreen, onFocus, onMinimize, onRestore: placeViewport, onWindowModeChanged, releaseForExit,
   };

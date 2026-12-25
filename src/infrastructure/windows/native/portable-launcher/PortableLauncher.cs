@@ -5,6 +5,7 @@ using System.Drawing.Drawing2D;
 using System.IO;
 using System.IO.Compression;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -16,6 +17,10 @@ using System.Windows.Forms;
 internal static class PortableLauncher
 {
     private static readonly Assembly Package = Assembly.GetExecutingAssembly();
+
+    private static readonly string Executable = Package.Location;
+    private static readonly string Replaced = Executable + ".emulagames-old";
+    private static readonly string Incoming = Executable + ".emulagames-new";
 
     private sealed class Step
     {
@@ -179,6 +184,7 @@ internal static class PortableLauncher
 
     private static int Start(string directory, string progressFile, StartupWindow splash)
     {
+        Task.Run((Action)RemoveReplaced);
         Directory.CreateDirectory(directory);
         string archive = Path.Combine(directory, "runtime.zip");
         using (Stream resource = OpenResource("EmulaGames.Runtime"))
@@ -219,12 +225,68 @@ internal static class PortableLauncher
             WorkingDirectory = runtime,
             UseShellExecute = false
         };
+        string updateRequest = Path.Combine(directory, "update.txt");
         start.EnvironmentVariables["EMULAGAMES_STARTUP_PROGRESS"] = progressFile;
+        start.EnvironmentVariables["EMULAGAMES_UPDATE_REQUEST"] = updateRequest;
         splash.Report(49, "Inicializando Chromium");
         using (Process app = Process.Start(start))
         {
             app.WaitForExit();
+            ApplyUpdate(updateRequest);
             return app.ExitCode;
+        }
+    }
+
+    // The application only asks for the update. The swap happens here, after it has exited.
+    private static void ApplyUpdate(string requestFile)
+    {
+        bool restart = false;
+        try
+        {
+            if (!File.Exists(requestFile)) return;
+            string[] request = File.ReadAllLines(requestFile, Encoding.UTF8);
+            if (request.Length != 3) return;
+            restart = request[2] == "restart";
+            File.Copy(request[0], Incoming, true);
+            // Check the copy that will be used, since the download may have changed after the first check.
+            if (!String.Equals(Hash(Incoming), request[1], StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("O arquivo da atualização não passou na verificação de integridade.");
+            File.Delete(Replaced);
+            // Windows allows a running executable to be renamed, but not overwritten.
+            File.Move(Executable, Replaced);
+            try { File.Move(Incoming, Executable); }
+            catch
+            {
+                File.Move(Replaced, Executable);
+                throw;
+            }
+        }
+        catch (Exception error)
+        {
+            try { File.Delete(Incoming); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            if (restart) MessageBox.Show("Não foi possível instalar a atualização. A versão atual será aberta novamente.\n\n" +
+                error.Message, "EmulaGames", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        if (restart) using (Process.Start(new ProcessStartInfo(Executable) { UseShellExecute = false })) { }
+    }
+
+    private static string Hash(string file)
+    {
+        using (SHA256 algorithm = SHA256.Create())
+        using (FileStream input = File.OpenRead(file))
+            return BitConverter.ToString(algorithm.ComputeHash(input)).Replace("-", "");
+    }
+
+    private static void RemoveReplaced()
+    {
+        // The previous launcher may still be closing when the new version starts.
+        for (int attempt = 0; attempt < 20 && File.Exists(Replaced); attempt++)
+        {
+            try { File.Delete(Replaced); }
+            catch (IOException) { Thread.Sleep(500); }
+            catch (UnauthorizedAccessException) { Thread.Sleep(500); }
         }
     }
 

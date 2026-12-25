@@ -17,6 +17,19 @@ npm run build:windows
 
 O comando gera `dist/EmulaGames.exe`. A cada compilação bem-sucedida, a pasta `dist` é substituída pelo novo executável.
 
+## Atualização automática
+
+O executável portátil procura uma versão nova nas Releases do GitHub logo depois de abrir e a cada seis horas. A procura não começa durante um jogo. O download ocorre em segundo plano, e o arquivo só é aceito quando o tamanho e o SHA-256 correspondem aos informados pelo GitHub. A versão nova é instalada quando você fecha o aplicativo, ou na hora com **Reiniciar agora**, que fica indisponível durante um jogo. **Configurações → Atualização do EmulaGames** mostra a situação e permite procurar manualmente.
+
+Para publicar uma versão:
+
+1. Aumente `version` em `package.json` e execute `npm run build:windows`.
+2. Crie no GitHub uma Release com a tag `vX.Y.Z`, igual à versão, e anexe `dist/EmulaGames.exe` com esse mesmo nome. Rascunhos e pré-lançamentos são ignorados.
+
+O repositório das Releases é definido por `updateRepository` em `src/infrastructure/updates/github-releases.ts`. Executáveis gerados antes deste recurso precisam ser trocados manualmente uma vez. A troca exige permissão de escrita na pasta do executável.
+
+Se o repositório for privado, informe um código de acesso do GitHub em **Configurações → Atualização do EmulaGames**. Use um *fine-grained personal access token* limitado a esse repositório, com a permissão **Contents: Read-only**. O código é criptografado para o seu usuário do Windows, em `github-access.bin` no perfil do aplicativo, e é enviado somente a `api.github.com`. Quem mais usar o aplicativo com um repositório privado precisa de um código próprio.
+
 ## Desenvolver
 
 Na pasta do projeto, com Node.js 24 ou superior:

@@ -52,6 +52,7 @@ export function App({ appearance }: { appearance: Appearance }) {
   const [detailsId, setDetailsId] = useState<string | null>(null);
   const [palette, setPalette] = useState(false);
   const [tv, setTv] = useState(false);
+  const [updateDismissed, setUpdateDismissed] = useState(false);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sidebar-collapsed') === 'true');
   const compact = useMediaQuery('(max-width: 1100px)');
   const narrow = useMediaQuery('(max-width: 650px)');
@@ -170,6 +171,10 @@ export function App({ appearance }: { appearance: Appearance }) {
         : { maxWidth: 1420, mx: 'auto', px: { xs: 2, md: 4.5 }, pt: 3.75, pb: 5 }}>
         {!desktop && <Alert severity="info" role="status" sx={{ mb: 1.75 }}>A interface Web pode ser visualizada no navegador. Abra o EmulaGames no Windows para acessar seus emuladores.</Alert>}
         {notice && <Alert severity="error" sx={{ mb: 1.75 }}>{notice}</Alert>}
+        {state.update.phase === 'ready' && !inSession && !updateDismissed && <Alert severity="info" role="status" sx={{ mb: 1.75 }} action={<>
+          <Button color="inherit" size="small" onClick={() => setUpdateDismissed(true)}>Depois</Button>
+          <Button color="inherit" size="small" disabled={disabled} onClick={() => run(() => desktop!.installUpdate())}>Reiniciar agora</Button>
+        </>}>A versão {state.update.version} do EmulaGames está pronta e será instalada quando você fechar o aplicativo.</Alert>}
         <PageTransition current={current}>
           {page === 'home' && <HomePage state={state} ready={ready} disabled={disabled} goToLibrary={goToLibrary} openSettings={openSettings}
             launch={launch} choose={choose} play={play} openDetails={openDetails}/>}

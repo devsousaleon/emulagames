@@ -21,8 +21,10 @@ import TextField from '@mui/material/TextField';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
+import { useState } from 'react';
 import { platformIds, systems } from '../../../domain/games';
 import type { SettingKey } from '../../../domain/settings';
+import type { UpdateStatus } from '../../../domain/update';
 import type { DesktopApi, Snapshot } from '../../../shared/desktop-api';
 import { platformHealth, platformNames, emulatorOf } from '../app/games';
 import type { CheckStatus, Fix } from '../app/games';
@@ -62,6 +64,53 @@ function AppearanceCard({ appearance }: { appearance: Appearance }) {
   </Card>;
 }
 
+const updateDescriptions: Record<UpdateStatus['phase'], (update: UpdateStatus) => string> = {
+  unsupported: () => 'As atualizações automáticas funcionam no executável portátil do EmulaGames.',
+  idle: () => 'O EmulaGames procura versões novas automaticamente.',
+  checking: () => 'Procurando uma versão nova…',
+  current: () => 'Você está usando a versão mais recente.',
+  downloading: update => 'Baixando a versão ' + update.version + '… ' + (update.percent ?? 0) + '%',
+  ready: update => 'A versão ' + update.version + ' está pronta e será instalada quando você fechar o aplicativo.',
+  failed: update => update.detail ?? 'Não foi possível procurar uma versão nova.',
+};
+
+function UpdateAccess({ saved, disabled, run, desktop }: { saved: boolean; disabled: boolean; run: Run; desktop?: DesktopApi }) {
+  const [token, setToken] = useState('');
+  return <Box component="form" sx={{ display: 'grid', gap: 1.25, flexBasis: '100%', pt: 2, borderTop: 1, borderColor: 'divider' }} onSubmit={event => {
+    event.preventDefault();
+    const value = token;
+    setToken('');
+    run(() => desktop!.setUpdateToken(value));
+  }}>
+    <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+      {saved ? 'Código de acesso salvo. ' : 'Necessário somente se o repositório das atualizações for privado. '}No GitHub, crie um código (token) com acesso somente ao repositório das atualizações e a permissão <strong>Contents: Read-only</strong>. Ele fica criptografado neste computador.
+    </Typography>
+    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.25 }}>
+      <TextField size="small" type="password" autoComplete="off" label={saved ? 'Novo código de acesso do GitHub' : 'Código de acesso do GitHub'} value={token} disabled={disabled}
+        onChange={event => setToken(event.target.value)} sx={{ flex: 1, minWidth: 220 }}/>
+      <Button type="submit" variant="contained" disabled={disabled || !token.trim()}>Salvar código</Button>
+      <Button variant="outlined" color="inherit" disabled={disabled} onClick={() => run(() => desktop!.openUpdateTokenPage())}>Criar no GitHub</Button>
+      {saved && <Button color="error" disabled={disabled} onClick={() => run(() => desktop!.clearUpdateToken())}>Remover código</Button>}
+    </Box>
+  </Box>;
+}
+
+function UpdateCard({ state, disabled, run, desktop }: { state: Snapshot; disabled: boolean; run: Run; desktop?: DesktopApi }) {
+  const { update, version } = state;
+  const working = update.phase === 'checking' || update.phase === 'downloading';
+  return <Card component="section" aria-labelledby="update-title" sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 3, mb: 2, px: 3, py: 2.5 }}>
+    <Box sx={{ flex: 1, minWidth: 200 }}>
+      <Typography id="update-title" variant="h2">Atualização do EmulaGames</Typography>
+      <Typography variant="body2" sx={{ color: 'text.secondary' }}>{version && 'Versão ' + version + '. '}{updateDescriptions[update.phase](update)}</Typography>
+    </Box>
+    {update.phase === 'ready'
+      ? <Button variant="contained" disabled={disabled || !!state.session} onClick={() => run(() => desktop!.installUpdate())}>Reiniciar e atualizar</Button>
+      : update.phase !== 'unsupported' && <Button variant="outlined" color="inherit" disabled={!desktop || working} aria-busy={working}
+        onClick={() => { void desktop!.checkForUpdate(); }}>Procurar atualização</Button>}
+    <UpdateAccess saved={state.updateTokenSaved} disabled={disabled || working} run={run} desktop={desktop}/>
+  </Card>;
+}
+
 export function SettingsPage({ state, ready, busy, run, desktop, reviewPcGames, appearance }: {
   state: Snapshot; ready: boolean; busy: boolean; run: Run; desktop?: DesktopApi; reviewPcGames: () => void; appearance: Appearance;
 }) {
@@ -96,6 +145,7 @@ export function SettingsPage({ state, ready, busy, run, desktop, reviewPcGames, 
       <Typography variant="body2" sx={{ mt: .75, color: 'text.secondary' }}>Gerencie a aparência, as instalações, a BIOS do PS2 e as pastas da biblioteca.</Typography>
     </Box>
     <AppearanceCard appearance={appearance}/>
+    <UpdateCard state={state} disabled={disabled} run={run} desktop={desktop}/>
     <Card component="section" aria-labelledby="setup-title" sx={{ display: 'flex', alignItems: 'center', gap: 3, mb: 2, px: 3, py: 2.5 }}>
       <Box role="img" aria-label={done + ' de ' + checks.length + ' itens prontos'} sx={{ position: 'relative', display: 'grid', placeItems: 'center', flex: 'none' }}>
         <CircularProgress variant="determinate" enableTrackSlot value={percent} size={84} thickness={4.5} color="success" aria-hidden="true"/>

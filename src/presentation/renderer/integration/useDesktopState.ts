@@ -15,6 +15,9 @@ const empty: Snapshot = {
   ps3Firmware: false,
   session: null,
   notice: '',
+  version: '',
+  update: { phase: 'unsupported' },
+  updateTokenSaved: false,
 };
 
 export function useDesktopState(desktop?: DesktopApi) {

@@ -3,6 +3,7 @@ import type { BrowserWindow, IpcMainInvokeEvent } from 'electron';
 import { basename, extname, resolve } from 'node:path';
 import type { createGameLibrary } from '../../application/library/game-library';
 import type { createGameSessions } from '../../application/sessions/game-sessions';
+import type { createAppUpdates } from '../../application/updates/app-updates';
 import { isConsole, isPlatform } from '../../domain/games';
 import type { PcGame } from '../../domain/games';
 import { settingKeys } from '../../domain/settings';
@@ -14,14 +15,16 @@ import { planConsoleLaunch } from '../../infrastructure/games/consoles/launch';
 import { findPs3Boot } from '../../infrastructure/games/consoles/ps3/metadata';
 import { isPcExecutable } from '../../infrastructure/games/pc/catalog';
 import { planPcLaunch } from '../../infrastructure/games/pc/launch';
+import type { createAccessToken } from '../../infrastructure/updates/access-token';
 import type { Snapshot, StartupProgress } from '../../shared/desktop-api';
 
 const snesRomSuggestion = 'C:\\Games\\Super Nintendo\\Roms';
 const pcGameSuggestion = 'C:\\Games';
 const ps3FirmwarePage = 'https://www.playstation.com/pt-br/support/hardware/ps3/system-software/';
+const updateTokenPage = 'https://github.com/settings/personal-access-tokens/new';
 
 export function registerDesktopHandlers({
-  window, viewUrl, state, userData, library, sessions, getStartup, publish,
+  window, viewUrl, state, userData, library, sessions, updates, accessToken, getStartup, publish,
 }: {
   window: BrowserWindow;
   viewUrl: string;
@@ -29,6 +32,8 @@ export function registerDesktopHandlers({
   userData: string;
   library: ReturnType<typeof createGameLibrary>;
   sessions: ReturnType<typeof createGameSessions>;
+  updates: ReturnType<typeof createAppUpdates>;
+  accessToken: Awaited<ReturnType<typeof createAccessToken>>;
   getStartup: () => StartupProgress;
   publish: () => void;
 }) {
@@ -170,6 +175,21 @@ export function registerDesktopHandlers({
     await sessions.setDisplayMode(mode);
   });
   register('window-action', sessions.windowAction);
+  register('check-update', updates.check);
+  register('install-update', updates.installNow);
+  register('set-update-token', async token => {
+    await accessToken.set(token);
+    state.updateTokenSaved = true;
+    publish();
+    void updates.check();
+  });
+  register('clear-update-token', async () => {
+    await accessToken.clear();
+    state.updateTokenSaved = false;
+    publish();
+    void updates.check();
+  });
+  register('open-update-token-page', () => shell.openExternal(updateTokenPage));
   register('tv-fullscreen', active => {
     if (typeof active !== 'boolean') throw new Error('Modo de tela inválido.');
     // A running session controls the fullscreen state from its own toolbar.

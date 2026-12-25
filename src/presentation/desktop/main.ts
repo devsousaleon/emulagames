@@ -1,15 +1,19 @@
-import { app, BrowserWindow, dialog, Menu } from 'electron';
+import { app, BrowserWindow, dialog, Menu, net, safeStorage } from 'electron';
 import { existsSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createGameLibrary } from '../../application/library/game-library';
 import { createGameSessions } from '../../application/sessions/game-sessions';
+import { createAppUpdates } from '../../application/updates/app-updates';
 import { scanGames } from '../../infrastructure/games/consoles/catalog';
 import { detectInstallations } from '../../infrastructure/games/consoles/installations';
 import { discoverBios } from '../../infrastructure/games/consoles/ps2/bios';
 import { scanPcGames } from '../../infrastructure/games/pc/catalog';
 import { createSettingsStore } from '../../infrastructure/settings/store';
+import { createAccessToken } from '../../infrastructure/updates/access-token';
+import { createPortableUpdates } from '../../infrastructure/updates/portable-updates';
+import { resolveRedirect } from '../../infrastructure/updates/redirect';
 import { createWindowsGameRuntime } from '../../infrastructure/windows/game-runtime';
 import type { Snapshot, StartupProgress } from '../../shared/desktop-api';
 import { registerDesktopHandlers } from './ipc';
@@ -19,6 +23,7 @@ async function startApp() {
   const viewPath = join(__dirname, 'index.html');
   const controllerIcon = join(__dirname, 'controller.ico');
   const portableProgress = process.env.EMULAGAMES_STARTUP_PROGRESS;
+  const updateRequest = process.env.EMULAGAMES_UPDATE_REQUEST;
   let progressWrites = Promise.resolve();
   let progress: StartupProgress = { percent: 45, label: 'Inicializando Chromium' };
   let allowClose = false;
@@ -39,9 +44,15 @@ async function startApp() {
     documents: app.getPath('documents'),
   });
   const { settings, notice } = await store.load();
+  const accessToken = await createAccessToken(join(userData, 'github-access.bin'), safeStorage);
+  // Only the portable launcher can replace the executable, so other runs do not look for updates.
+  const updateAdapters = updateRequest && isAbsolute(updateRequest)
+    ? createPortableUpdates((url, init) => net.fetch(url, init), resolveRedirect, accessToken.get, userData, updateRequest) : null;
   const state: Snapshot = {
     settings, bios: [], games: [], installed: { ps2: false, ps3: false, snes: false },
     ps3Firmware: false, session: null, notice,
+    version: app.getVersion(), update: { phase: updateAdapters ? 'idle' : 'unsupported' },
+    updateTokenSaved: accessToken.get() !== null,
   };
   startupProgress(64, 'Configurações carregadas');
 
@@ -72,6 +83,7 @@ async function startApp() {
   const bridgeDirectory = app.isPackaged ? process.resourcesPath : __dirname;
   const runtime = createWindowsGameRuntime(join(bridgeDirectory, 'window-bridge.exe'), () => window.getNativeWindowHandle());
   const sessions = createGameSessions(state, window, runtime, library.saveSettings, publish);
+  const updates = createAppUpdates(state, updateAdapters, sessions.active, () => app.quit(), publish);
 
   async function onClose() {
     if (closePrompt || !state.session) return;
@@ -120,10 +132,11 @@ async function startApp() {
     if (window.isMinimized()) window.restore();
     window.focus();
   });
+  app.on('will-quit', updates.stop);
   app.on('window-all-closed', () => app.quit());
 
   registerDesktopHandlers({
-    window, viewUrl: pathToFileURL(viewPath).href, state, userData, library, sessions, getStartup: () => progress, publish,
+    window, viewUrl: pathToFileURL(viewPath).href, state, userData, library, sessions, updates, accessToken, getStartup: () => progress, publish,
   });
   const loaded = window.loadFile(viewPath).then(() => startupProgress(75, 'Interface carregada', window));
   await loaded;
@@ -136,6 +149,7 @@ async function startApp() {
   await painted;
   startupProgress(100, 'EmulaGames pronto', window);
   if (portableProgress) window.show();
+  updates.start();
 }
 
 app.setName('EmulaGames');

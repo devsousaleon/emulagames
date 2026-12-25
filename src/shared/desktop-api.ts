@@ -1,6 +1,7 @@
 import type { ConsoleId, LibraryGame, PlatformId } from '../domain/games';
 import type { BiosOption, SettingKey, Settings } from '../domain/settings';
 import type { DisplayMode, LaunchMode, Session, Viewport, WindowAction } from '../domain/session';
+import type { UpdateStatus } from '../domain/update';
 
 export interface Snapshot {
   settings: Settings;
@@ -10,6 +11,9 @@ export interface Snapshot {
   ps3Firmware: boolean;
   session: Session | null;
   notice: string;
+  version: string;
+  update: UpdateStatus;
+  updateTokenSaved: boolean;
 }
 
 export interface DesktopApi {
@@ -31,6 +35,11 @@ export interface DesktopApi {
   attach(): Promise<void>;
   setDisplayMode(mode: DisplayMode): Promise<void>;
   windowAction(action: WindowAction): Promise<void>;
+  checkForUpdate(): Promise<void>;
+  installUpdate(): Promise<void>;
+  setUpdateToken(token: string): Promise<void>;
+  clearUpdateToken(): Promise<void>;
+  openUpdateTokenPage(): Promise<void>;
   setTvFullscreen(active: boolean): Promise<void>;
   viewport(bounds: Viewport | null): void;
   onSnapshot(callback: (snapshot: Snapshot) => void): () => void;
