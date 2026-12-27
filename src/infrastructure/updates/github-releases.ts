@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { normalizeVersion } from '../../domain/update';
 import type { Release } from '../../domain/update';
 
-// As versões são publicadas em Releases. Se o repositório for privado, o usuário informa um código de acesso.
+// As versões são publicadas em Releases. O código de acesso só é necessário se o repositório for privado.
 export const updateRepository = 'devsousaleon/emulagames';
 const assetName = 'EmulaGames.exe';
 const maximumSize = 1024 * 1024 * 1024;
@@ -14,6 +14,8 @@ const stallTimeout = 30_000;
 export type Fetch = (url: string, init: { headers?: Record<string, string>; signal: AbortSignal }) => Promise<Response>;
 
 const offline = 'Não foi possível acessar o servidor de atualizações. Verifique a conexão com a internet.';
+
+export class PrivateRepositoryError extends Error {}
 
 export const authorization = (token: string) => ({ Authorization: 'Bearer ' + token });
 
@@ -27,8 +29,8 @@ export async function latestRelease(fetch: Fetch, token: string | null = null): 
   if (response.status === 404) {
     // GitHub hides private repositories, so the repository itself tells the two cases apart.
     if ((await request(api)).status === 404) {
-      throw new Error(token ? 'O código de acesso não tem permissão para ler o repositório das atualizações.'
-        : 'O repositório das atualizações é privado. Informe um código de acesso do GitHub.');
+      if (token) throw new Error('O código de acesso não tem permissão para ler o repositório das atualizações.');
+      throw new PrivateRepositoryError('O repositório das atualizações é privado. Informe um código de acesso do GitHub.');
     }
     throw new Error('Nenhuma versão publicada foi encontrada.');
   }

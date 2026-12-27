@@ -97,6 +97,7 @@ test('o repositório privado recebe o código somente pela API', async context =
   const requests: [string, string | undefined][] = [];
   const updates = createPortableUpdates(async (address, init) => {
     requests.push([new URL(address).host, init.headers?.Authorization]);
+    if (address !== storage && !init.headers?.Authorization) return new Response('{}', { status: 404 });
     return address === storage ? new Response(content) : new Response(JSON.stringify({ tag_name: 'v0.3.0', assets: [{ ...asset, url: api }] }));
   }, async (address, headers) => {
     requests.push([new URL(address).host, headers.Authorization]);
@@ -104,7 +105,16 @@ test('o repositório privado recebe o código somente pela API', async context =
   }, () => token, directory, join(directory, 'update.txt'));
   const file = await updates.download(await updates.latest(), nothing);
   assert.deepEqual(await readFile(file), content);
-  assert.deepEqual(requests, [['api.github.com', 'Bearer ' + token], ['api.github.com', 'Bearer ' + token], ['objects.example', undefined]]);
+  assert.deepEqual(requests, [['api.github.com', undefined], ['api.github.com', undefined], ['api.github.com', 'Bearer ' + token], ['api.github.com', 'Bearer ' + token], ['objects.example', undefined]]);
+});
+
+test('o repositório público atualiza sem usar o código salvo, mesmo vencido', async context => {
+  const directory = await temporaryDirectory(context);
+  const updates = createPortableUpdates(async (address, init) => {
+    if (init.headers?.Authorization) return new Response('{}', { status: 401 });
+    return address === url ? new Response(content) : new Response(JSON.stringify({ tag_name: 'v0.3.0', assets: [asset] }));
+  }, async () => { throw new Error('não deveria usar o código'); }, () => token, directory, join(directory, 'update.txt'));
+  assert.deepEqual(await readFile(await updates.download(await updates.latest(), nothing)), content);
 });
 
 test('o código de acesso é cifrado, recarregado e removido', async context => {

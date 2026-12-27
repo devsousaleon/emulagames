@@ -91,7 +91,7 @@ A troca exige permissão de escrita na pasta do executável. Executáveis gerado
 
 ### Repositório privado
 
-Se o repositório for privado, informe um código de acesso do GitHub em **Configurações → Atualização do EmulaGames**. Use um *fine-grained personal access token* limitado a esse repositório, com a permissão **Contents: Read-only**. O código é criptografado para o seu usuário do Windows, em `github-access.bin` no perfil do aplicativo, e é enviado somente a `api.github.com`. Quem mais usar o aplicativo com um repositório privado precisa de um código próprio.
+O repositório é público, e as atualizações não precisam de conta nem de código. Se ele voltar a ser privado, a procura falha e o campo do código de acesso do GitHub aparece em **Configurações → Atualização do EmulaGames**. O código só é usado quando o acesso público não funciona. Use um *fine-grained personal access token* limitado a esse repositório, com a permissão **Contents: Read-only**. O código é criptografado para o seu usuário do Windows, em `github-access.bin` no perfil do aplicativo, e é enviado somente a `api.github.com`. Quem mais usar o aplicativo com um repositório privado precisa de um código próprio.
 
 ## Dados do aplicativo
 

@@ -107,7 +107,7 @@ function UpdateCard({ state, disabled, run, desktop }: { state: Snapshot; disabl
       ? <Button variant="contained" disabled={disabled || !!state.session} onClick={() => run(() => desktop!.installUpdate())}>Reiniciar e atualizar</Button>
       : update.phase !== 'unsupported' && <Button variant="outlined" color="inherit" disabled={!desktop || working} aria-busy={working}
         onClick={() => { void desktop!.checkForUpdate(); }}>Procurar atualização</Button>}
-    <UpdateAccess saved={state.updateTokenSaved} disabled={disabled || working} run={run} desktop={desktop}/>
+    {(state.updateTokenSaved || update.phase === 'failed') && <UpdateAccess saved={state.updateTokenSaved} disabled={disabled || working} run={run} desktop={desktop}/>}
   </Card>;
 }
 
