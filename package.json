@@ -1,7 +1,7 @@
 {
   "name": "emulagames",
   "productName": "EmulaGames",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Estação local de emulação para Windows",
   "main": "build-app/desktop/main.cjs",
