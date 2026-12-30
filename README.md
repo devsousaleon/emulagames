@@ -23,13 +23,13 @@
 | **Configurações** | **Modo claro** |
 | ![Configurações com aparência, atualização e diagnóstico das plataformas](docs/images/configuracoes.png) | ![Tela inicial no modo claro com a cor azul](docs/images/modo-claro.png) |
 
-As imagens usam uma biblioteca de demonstração. Jogos, BIOS, firmware e emuladores não acompanham o EmulaGames.
+As imagens usam uma biblioteca de demonstração. O PCSX2 acompanha o EmulaGames. Jogos, BIOS, firmware e os outros emuladores, não.
 
 ## Instalar
 
 1. Baixe `EmulaGames.exe` em [Releases](https://github.com/devsousaleon/emulagames/releases/latest).
 2. Guarde o arquivo em uma pasta em que você possa gravar, para que as atualizações funcionem, e abra-o. Não há instalador.
-3. Em **Configurações**, indique os emuladores, a BIOS do PS2 e as pastas de jogos.
+3. Em **Configurações**, indique a BIOS do PS2, o RPCS3, o ZSNES e as pastas de jogos.
 
 O executável não tem assinatura digital, e o Windows pode mostrar um aviso na primeira abertura. A tela de abertura acompanha a extração dos arquivos, a abertura da interface e a leitura das configurações e do catálogo.
 
@@ -39,7 +39,7 @@ O EmulaGames usa o Microsoft Edge WebView2, que já vem no Windows 11 e na maior
 
 | Plataforma | Emulador | Formatos |
 | --- | --- | --- |
-| PlayStation 2 | PCSX2 | `iso`, `chd`, `cso`, `zso`, `gz`, `bin`, `img`, `mdf`, `elf`, `dump` |
+| PlayStation 2 | PCSX2 (integrado) | `iso`, `chd`, `cso`, `zso`, `gz`, `bin`, `img`, `mdf`, `elf`, `dump` |
 | PlayStation 3 | RPCS3 | `iso`, `bin`, `elf`, `self` e pastas de disco com `PS3_GAME` |
 | Super Nintendo | ZSNES | `sfc`, `smc`, `fig`, `swc`, `zip`, `gz`, `jma` |
 | Windows | Nenhum | Executáveis `exe` |
@@ -48,7 +48,7 @@ O EmulaGames usa o Microsoft Edge WebView2, que já vem no Windows 11 e na maior
 
 Os caminhos abaixo são os padrões. Todos podem ser trocados em **Configurações**.
 
-- **PCSX2** usa o executável local em `Desktop\Arquivos\emulador ps2\PlayStation 2`. Na primeira abertura, o EmulaGames cria um perfil portátil próprio na subpasta `pcsx2` do perfil do aplicativo. Configurações, cartões de memória e saves desse perfil ficam separados da instalação anterior.
+- **PCSX2** 2.8.2 vem dentro do executável portátil. No primeiro uso de cada versão, o EmulaGames extrai o programa em `emulators` e copia os cartões de memória e as configurações para `pcsx2-backup-<versão>`, no perfil do aplicativo. As configurações, os cartões de memória e os saves ficam na subpasta `pcsx2`. Para usar uma instalação própria, clique em **Usar outro** em **Configurações → Instalações e BIOS**. **Usar o integrado** desfaz a escolha.
 - **BIOS do PS2** é detectada em `Desktop\Arquivos\emulador ps2\BIOS`. A seleção inicial é `scph39001.bin` (América do Norte). Em **Configurações**, é possível selecionar outra imagem detectada. **Iniciar BIOS** abre o menu do console e **Abrir emulador** abre a interface nativa do PCSX2 com a mesma BIOS configurada.
 - **RPCS3** usa o executável local em `Desktop\Arquivos\emulador ps3`, com o firmware e as configurações da instalação. **Abrir emulador** dá acesso aos menus nativos, inclusive à instalação de firmware. Se o firmware não for detectado, **Configurações** mostra o botão **Baixar firmware**, que abre o site oficial da PlayStation, e os passos para instalá-lo.
 - **ZSNES** usa `C:\Games\Super Nintendo\Emulador\zsnesw.exe` com um perfil próprio na subpasta `zsnes` do perfil do aplicativo. O catálogo começa vazio. Em **Configurações → Pastas de jogos → Super Nintendo**, o seletor sugere `C:\Games\Super Nintendo\Roms`. Depois da seleção, a biblioteca encontra as ROMs e o menu nativo **Game → Load** começa nessa pasta.
@@ -111,7 +111,7 @@ O repositório é público, e as atualizações não precisam de conta nem de c�
 
 ## Dados do aplicativo
 
-O perfil fica em `%APPDATA%\EmulaGames`, ou em `%APPDATA%\Estação Play` se essa pasta já existir. Ele guarda as preferências em `settings.json`, com uma cópia de segurança em `settings.json.bak`, e os perfis próprios do PCSX2 e do ZSNES, com cartões de memória e saves. Trocar ou apagar o `EmulaGames.exe` não altera esses dados.
+O perfil fica em `%APPDATA%\EmulaGames`, ou em `%APPDATA%\Estação Play` se essa pasta já existir. Ele guarda as preferências em `settings.json`, com uma cópia de segurança em `settings.json.bak`, o PCSX2 extraído e os perfis próprios do PCSX2 e do ZSNES, com cartões de memória e saves. Trocar ou apagar o `EmulaGames.exe` não altera esses dados.
 
 ## Desenvolver
 
@@ -133,7 +133,9 @@ npm run dev
 | `npm run build` | Compila em `build-app` |
 | `npm run build:windows` | Gera o executável portátil em `dist/EmulaGames.exe` |
 
-As pastas `build-app`, `dist` e `dist-web` são geradas pelos comandos e ficam fora do Git. Cada `build:windows` bem-sucedido substitui a pasta `dist`. A emulação e o acesso às instalações funcionam só no aplicativo Windows, e as atualizações, só no executável portátil.
+O primeiro `build:windows` baixa o PCSX2 da Release oficial (26 MB), confere o SHA-256 e leva cerca de um minuto para compactá-lo. O resultado fica em `.emulators` para as próximas compilações. A versão e o conteúdo do pacote são definidos em `scripts/emulators.mjs`. Com `npm start`, o PCSX2 integrado só aparece se a variável `EMULAGAMES_PACKAGE` indicar o caminho completo de um `EmulaGames.exe` gerado.
+
+As pastas `.emulators`, `build-app`, `dist` e `dist-web` são geradas pelos comandos e ficam fora do Git. Cada `build:windows` bem-sucedido substitui a pasta `dist`. A emulação e o acesso às instalações funcionam só no aplicativo Windows, e as atualizações, só no executável portátil.
 
 ### Publicar uma versão
 
@@ -142,12 +144,16 @@ As pastas `build-app`, `dist` e `dist-web` são geradas pelos comandos e ficam f
 
 O repositório das Releases é definido por `Repository` em `src/desktop/Infrastructure/Updates/GitHubReleases.cs`.
 
+### Licenças de terceiros
+
+O PCSX2 é um programa separado, distribuído sem modificações no código sob a [GPL-3.0](https://github.com/PCSX2/pcsx2/blob/v2.8.2/COPYING.GPLv3). O pacote deixa de fora o atualizador, as bibliotecas de gravação de vídeo e as traduções que não são em português do Brasil. As licenças acompanham o programa em `docs`, e o código-fonte da versão incluída está em [PCSX2/pcsx2](https://github.com/PCSX2/pcsx2/tree/v2.8.2).
+
 ### Estrutura
 
 - `src/desktop` contém o aplicativo Windows, em C#. `Domain` tem os modelos, e `Application` coordena a biblioteca, as preferências, as sessões de jogo e a atualização por meio de operações fornecidas pelos adaptadores.
 - `src/desktop/Infrastructure` lê os jogos, prepara os perfis dos emuladores, grava as preferências, baixa as Releases e inicia processos.
 - `src/desktop/Presentation` abre a janela WebView2, responde à interface e conecta os casos de uso aos adaptadores.
-- `src/native` reúne os programas auxiliares: a ponte que integra a janela do jogo e o lançador portátil.
+- `src/native` reúne os programas auxiliares: a ponte que integra a janela do jogo, o lançador portátil e o compactador dos emuladores.
 - `src/presentation/renderer` separa telas, componentes, integração da interface e recursos gráficos. A interface usa os componentes do MUI. `theme/theme.ts` define as cores e os estilos comuns, e `theme/appearance.ts` guarda o modo e a cor escolhidos.
 - `src/shared/desktop-api.ts` define o contrato entre a interface e o aplicativo, com os tipos de `src/domain`. As mensagens passam por `src/presentation/renderer/integration/webview.ts`.
 - `tests` contém os testes da interface, e `tests/desktop`, os do aplicativo Windows.
