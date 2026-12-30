@@ -1,0 +1,18 @@
+using EmulaGames.Domain;
+
+namespace EmulaGames.Application;
+
+internal sealed record Installations(IReadOnlyDictionary<string, bool> Installed, bool Ps3Firmware);
+
+// Only the interface thread reads and changes this state.
+internal sealed class AppState
+{
+    public Settings Settings { get; set; } = new();
+    public IReadOnlyList<BiosOption> Bios { get; set; } = [];
+    public IReadOnlyList<LibraryGame> Games { get; set; } = [];
+    public IReadOnlyDictionary<string, bool> Installed { get; set; } = Platforms.Consoles.ToDictionary(id => id, _ => false);
+    public bool Ps3Firmware { get; set; }
+    public string Notice { get; set; } = "";
+    public string Version { get; set; } = "";
+    public UpdateStatus Update { get; set; } = new("idle");
+}
