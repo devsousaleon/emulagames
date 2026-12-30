@@ -88,7 +88,7 @@ export function gamesLabel(count: number) {
 }
 
 export function usesBundled(state: Snapshot, id: ConsoleId) {
-  return id === 'ps2' && !!state.bundled.ps2 && !state.settings.ps2External;
+  return !!state.bundled[id] && !(id === 'ps2' && state.settings.ps2External);
 }
 
 export type Fix =
@@ -114,8 +114,10 @@ export interface PlatformHealth {
 
 export function platformHealth(state: Snapshot): PlatformHealth[] {
   const { settings } = state;
-  const emulator = (id: ConsoleId, key: SettingKey): Check => usesBundled(state, id)
+  const emulator = (id: ConsoleId, key?: SettingKey): Check => usesBundled(state, id)
     ? { status: 'ok', label: 'Emulador integrado', detail: systems[id].emulator + ' ' + state.bundled[id] }
+    : !key
+    ? { status: 'error', label: systems[id].emulator + ' não encontrado', detail: 'Acompanha apenas o executável portátil do EmulaGames' }
     : state.installed[id]
     ? { status: 'ok', label: 'Emulador detectado', detail: settings[key] }
     : { status: 'error', label: systems[id].emulator + ' não encontrado', detail: settings[key] || 'Caminho não definido',
@@ -157,7 +159,7 @@ export function platformHealth(state: Snapshot): PlatformHealth[] {
           fix: { kind: 'ps3-firmware', label: 'Baixar firmware' } },
       folders('ps3'),
     ] },
-    { id: 'snes', checks: [emulator('snes', 'snesExecutable'), folders('snes')] },
+    { id: 'snes', checks: [emulator('snes'), folders('snes')] },
     { id: 'pc', checks: settings.gameDirectories.pc.length ? [folders('pc'), executables] : [folders('pc')] },
   ];
 }

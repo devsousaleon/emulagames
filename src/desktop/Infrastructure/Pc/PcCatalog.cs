@@ -28,7 +28,7 @@ internal static class PcCatalog
     {
         var games = new List<PcGame>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var emulators = new HashSet<string>(Platforms.Consoles.Select(id => Paths.Resolve(settings.Executable(id))), StringComparer.OrdinalIgnoreCase);
+        var emulators = new HashSet<string>(Platforms.Consoles.Select(settings.Executable).OfType<string>().Select(Paths.Resolve), StringComparer.OrdinalIgnoreCase);
 
         // Read explicit game folders first so overlapping roots still produce one entry per folder.
         foreach (var directory in settings.GameDirectories[Platforms.Pc].Select(Paths.Resolve).OrderByDescending(path => path.Length))

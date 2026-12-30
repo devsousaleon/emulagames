@@ -37,7 +37,7 @@ internal sealed class DesktopActions
     private readonly GameSessions sessions;
     private readonly AppUpdates updates;
     private readonly AccessToken accessToken;
-    private readonly BundledEmulator? pcsx2;
+    private readonly IReadOnlyDictionary<string, BundledEmulator>? emulators;
     private readonly IDesktopWindow window;
     private readonly ISystemShell shell;
     private readonly Action publish;
@@ -45,28 +45,28 @@ internal sealed class DesktopActions
 
     public DesktopActions(
         AppState state, string userData, GameLibrary library, GameSessions sessions, AppUpdates updates, AccessToken accessToken,
-        IDesktopWindow window, ISystemShell shell, Func<StartupProgress> getStartup, Action publish, BundledEmulator? pcsx2 = null)
+        IDesktopWindow window, ISystemShell shell, Func<StartupProgress> getStartup, Action publish, IReadOnlyDictionary<string, BundledEmulator>? emulators = null)
     {
         (this.state, this.userData, this.library, this.sessions) = (state, userData, library, sessions);
         (this.updates, this.accessToken, this.window, this.shell, this.publish) = (updates, accessToken, window, shell, publish);
-        this.pcsx2 = pcsx2;
+        this.emulators = emulators;
 
         actions["snapshot"] = _ => Task.FromResult<object?>(Snapshot());
         actions["startup"] = _ => Task.FromResult<object?>(getStartup());
         On("refresh", _ => library.Refresh());
         On("pickSetting", args => PickSetting(Text(args, 0)));
         On("useBundledPs2", _ => UseBundledPs2());
-        On("openPcsx2SourcePage", _ => { if (pcsx2 is not null) shell.OpenPage(Pcsx2SourcePage + pcsx2.Version); });
+        On("openPcsx2SourcePage", _ => { if (state.Bundled.TryGetValue(Platforms.Ps2, out var version)) shell.OpenPage(Pcsx2SourcePage + version); });
         On("setBios", args => SetBios(Text(args, 0)));
         actions["controls"] = async args =>
         {
             var console = ControlsConsole(args);
-            var executable = state.Settings.Executable(console);
+            var settings = state.Settings;
             return await Task.Run(() => console switch
             {
                 Platforms.Ps2 => Pcsx2Controls.Load(userData),
-                Platforms.Ps3 => Rpcs3Controls.Load(executable),
-                _ => ZsnesControls.Load(userData, executable),
+                Platforms.Ps3 => Rpcs3Controls.Load(settings.Ps3Executable),
+                _ => AresControls.Load(userData),
             });
         };
         On("saveControls", SaveControls);
@@ -146,7 +146,6 @@ internal sealed class DesktopActions
         {
             "ps2Executable" => (settings.Ps2Executable, (current, path) => current with { Ps2Executable = path, Ps2External = true }),
             "ps3Executable" => (settings.Ps3Executable, (current, path) => current with { Ps3Executable = path }),
-            "snesExecutable" => (settings.SnesExecutable, (current, path) => current with { SnesExecutable = path }),
             "ps2BiosDirectory" => (settings.Ps2BiosDirectory, (current, path) => current with { Ps2BiosDirectory = path }),
             _ => throw new ArgumentException("Configuração inválida."),
         };
@@ -179,13 +178,13 @@ internal sealed class DesktopActions
         // The emulator writes the same file when it closes, which would discard the change.
         if (sessions.Active) throw new InvalidOperationException("Encerre a sessão atual para alterar os controles.");
         var console = ControlsConsole(args);
-        var executable = state.Settings.Executable(console);
+        var settings = state.Settings;
         var ports = (args.GetArrayLength() > 1 ? args[1].Deserialize<ControllerPort[]>(Fields) : null) ?? [];
         return Task.Run(() =>
         {
             if (console == Platforms.Ps2) Pcsx2Controls.Save(userData, ports);
-            else if (console == Platforms.Ps3) Rpcs3Controls.Save(executable, ports);
-            else ZsnesControls.Save(userData, executable, ports);
+            else if (console == Platforms.Ps3) Rpcs3Controls.Save(settings.Ps3Executable, ports);
+            else AresControls.Save(userData, ports);
         });
     }
 
@@ -210,7 +209,7 @@ internal sealed class DesktopActions
         bool Included(Settings settings) => settings.GameDirectories[id].Contains(directory, StringComparer.OrdinalIgnoreCase);
         if (Included(state.Settings)) return;
         await library.SaveSettings(settings => Included(settings) ? settings
-            : settings.WithDirectories(id, id == Platforms.Snes ? [directory] : [.. settings.GameDirectories[id], directory]));
+            : settings.WithDirectories(id, [.. settings.GameDirectories[id], directory]));
         await library.Refresh();
     }
 
@@ -262,7 +261,7 @@ internal sealed class DesktopActions
     private Task LaunchConsole(string console, string mode, string? path = null, string? name = null, bool tv = false)
     {
         var settings = state.Settings;
-        return sessions.Launch(() => Task.Run(() => ConsoleLaunch.Plan(settings, userData, console, mode, path, name, pcsx2)), tv);
+        return sessions.Launch(() => Task.Run(() => ConsoleLaunch.Plan(settings, userData, console, mode, path, name, emulators)), tv);
     }
 
     private Task Launch(string? console, string? mode, string? gameId, bool tv)

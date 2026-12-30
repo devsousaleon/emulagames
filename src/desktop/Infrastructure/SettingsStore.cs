@@ -56,7 +56,6 @@ internal sealed class SettingsStore(string settingsFile, string home, string doc
             Ps2BiosDirectory = Path.Combine(files, "emulador ps2", "BIOS"),
             Ps2BiosFile = "scph39001.bin",
             Ps3Executable = Path.Combine(files, "emulador ps3", "rpcs3.exe"),
-            SnesExecutable = @"C:\Games\Super Nintendo\Emulador\zsnesw.exe",
         }.WithDirectories(Platforms.Ps2, Pcsx2.LegacyDirectories(documents));
         var (preferences, notice) = ReadPreferences();
         return (preferences is { } saved ? Restore(defaults, saved) : defaults, notice);
@@ -75,7 +74,6 @@ internal sealed class SettingsStore(string settingsFile, string home, string doc
             Ps2BiosDirectory = AbsolutePath("ps2BiosDirectory", defaults.Ps2BiosDirectory),
             Ps2BiosFile = Text(saved, "ps2BiosFile") is { } bios && bios.IndexOfAny(['\\', '/', ':']) < 0 ? bios : defaults.Ps2BiosFile,
             Ps3Executable = AbsolutePath("ps3Executable", defaults.Ps3Executable),
-            SnesExecutable = AbsolutePath("snesExecutable", defaults.SnesExecutable),
             PcExecutables = Members(saved, "pcExecutables")
                 .Where(entry => entry.Value.ValueKind == JsonValueKind.String && Paths.IsAbsolute(entry.Value.GetString()!)
                     && PcCatalog.IsWindowsExecutable(entry.Value.GetString()!))
@@ -94,8 +92,7 @@ internal sealed class SettingsStore(string settingsFile, string home, string doc
             foreach (var id in Platforms.All)
             {
                 if (!directories.TryGetProperty(id, out var list) || list.ValueKind != JsonValueKind.Array) continue;
-                var valid = Strings(directories, id).Where(Paths.IsAbsolute);
-                settings = settings.WithDirectories(id, [.. id == Platforms.Snes ? valid.Take(1) : valid]);
+                settings = settings.WithDirectories(id, [.. Strings(directories, id).Where(Paths.IsAbsolute)]);
             }
         }
         return settings;

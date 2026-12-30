@@ -9,14 +9,14 @@ internal static class ConsoleCatalog
     {
         [Platforms.Ps2] = ["iso", "chd", "cso", "zso", "gz", "bin", "img", "mdf", "elf", "dump"],
         [Platforms.Ps3] = ["iso", "bin", "elf", "self"],
-        [Platforms.Snes] = ["sfc", "smc", "fig", "swc", "zip", "gz", "jma"],
+        [Platforms.Snes] = ["sfc", "smc", "fig", "swc", "zip"],
     };
 
     public static IReadOnlyList<string> GameDirectories(Settings settings, string console)
     {
         var configured = settings.GameDirectories[console];
-        var directory = Paths.Directory(settings.Executable(console));
         if (console == Platforms.Snes) return configured;
+        var directory = Paths.Directory(settings.Executable(console)!);
         if (console == Platforms.Ps2)
             return configured.Count > 0 ? configured : [Path.Combine(directory, "games"), Path.Combine(Paths.Directory(directory), "jogos")];
         var installed = InstalledPs3Games(settings);

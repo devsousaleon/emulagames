@@ -10,7 +10,7 @@ internal static class Platforms
     {
         Ps2 => "PCSX2",
         Ps3 => "RPCS3",
-        Snes => "ZSNES",
+        Snes => "ares",
         _ => throw new ArgumentOutOfRangeException(nameof(console)),
     };
 }

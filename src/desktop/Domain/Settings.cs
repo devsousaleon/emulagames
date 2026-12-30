@@ -19,7 +19,6 @@ internal sealed record Settings
     public string Ps2BiosDirectory { get; init; } = "";
     public string Ps2BiosFile { get; init; } = "";
     public string Ps3Executable { get; init; } = "";
-    public string SnesExecutable { get; init; } = "";
     public IReadOnlyDictionary<string, IReadOnlyList<string>> GameDirectories { get; init; } =
         Platforms.All.ToDictionary(id => id, _ => (IReadOnlyList<string>)[]);
     public IReadOnlyDictionary<string, string> PcExecutables { get; init; } = new Dictionary<string, string>();
@@ -27,17 +26,18 @@ internal sealed record Settings
     public IReadOnlyList<string> Favorites { get; init; } = [];
     public IReadOnlyDictionary<string, PlayRecord> PlayStats { get; init; } = new Dictionary<string, PlayRecord>();
 
-    public string Executable(string console) => console switch
+    // ares only comes with EmulaGames, so the Super Nintendo has no path to choose.
+    public string? Executable(string console) => console switch
     {
         Platforms.Ps2 => Ps2Executable,
         Platforms.Ps3 => Ps3Executable,
-        Platforms.Snes => SnesExecutable,
+        Platforms.Snes => null,
         _ => throw new ArgumentOutOfRangeException(nameof(console)),
     };
 
     // The second argument has the version of each emulator that comes with EmulaGames.
     public bool UsesBundled(string console, IReadOnlyDictionary<string, string> bundled) =>
-        console == Platforms.Ps2 && !Ps2External && bundled.ContainsKey(console);
+        (console == Platforms.Snes || console == Platforms.Ps2 && !Ps2External) && bundled.ContainsKey(console);
 
     public Settings WithDirectories(string platform, IReadOnlyList<string> directories)
     {

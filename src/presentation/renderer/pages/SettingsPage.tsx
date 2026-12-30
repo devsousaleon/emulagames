@@ -148,7 +148,6 @@ export function SettingsPage({ state, ready, busy, run, desktop, reviewPcGames, 
   const paths: { key: SettingKey; label: string }[] = [
     { key: 'ps2BiosDirectory', label: 'Pasta de BIOS do PS2' },
     { key: 'ps3Executable', label: 'Executável RPCS3' },
-    { key: 'snesExecutable', label: 'Executável ZSNES' },
   ];
 
   const health = platformHealth(state);
@@ -233,6 +232,11 @@ export function SettingsPage({ state, ready, busy, run, desktop, reviewPcGames, 
               {bundledPs2 ? 'Usar outro' : 'Alterar'}
             </Button>
           </ListItem>
+          {state.bundled.snes && <ListItem disableGutters divider>
+            <ListItemText primary="ares" secondary={'Integrado ao EmulaGames · versão ' + state.bundled.snes} slotProps={{
+              primary: { sx: { fontSize: 13, fontWeight: 600 } }, secondary: { sx: { fontSize: 12 } },
+            }}/>
+          </ListItem>}
           {paths.map(({ key, label }) => <ListItem key={key} disableGutters divider sx={{ gap: 1.5 }}>
             <ListItemText primary={label} secondary={state.settings[key] || 'Caminho indisponível'} slotProps={{
               primary: { sx: { fontSize: 13, fontWeight: 600 } }, secondary: { sx: { fontSize: 12, overflowWrap: 'anywhere' } },
@@ -269,15 +273,15 @@ export function SettingsPage({ state, ready, busy, run, desktop, reviewPcGames, 
           <Divider/>
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.25 }}>
             <Typography variant="h3" component="h4" sx={{ fontSize: 13 }}>{systems[id].name}</Typography>
-            <Button variant="outlined" color="inherit" startIcon={id === 'snes' ? undefined : <Add/>} disabled={disabled} onClick={() => run(() => desktop!.addDirectory(id))}>
-              {id === 'snes' ? 'Selecionar pasta' : 'Adicionar'}
+            <Button variant="outlined" color="inherit" startIcon={<Add/>} disabled={disabled} onClick={() => run(() => desktop!.addDirectory(id))}>
+              Adicionar
             </Button>
           </Box>
           {state.settings.gameDirectories[id].map(path => <Box key={path} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.25 }}>
             <Typography variant="caption" sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}>{path}</Typography>
             <Button color="error" size="small" disabled={disabled} aria-label={'Remover pasta ' + path} onClick={() => run(() => desktop!.removeDirectory(id, path))}>Remover</Button>
           </Box>)}
-          {!state.settings.gameDirectories[id].length && <Typography variant="caption" sx={{ color: 'text.secondary' }}>{id === 'snes' ? 'Selecione uma pasta para carregar as ROMs.' : id === 'pc'
+          {!state.settings.gameDirectories[id].length && <Typography variant="caption" sx={{ color: 'text.secondary' }}>{id === 'snes' ? 'Adicione uma pasta para carregar as ROMs.' : id === 'pc'
             ? 'Adicione uma pasta de instalação ou uma pasta que reúna seus jogos.'
             : 'Nenhuma pasta extra adicionada.'}</Typography>}
         </Box>)}

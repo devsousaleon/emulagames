@@ -46,7 +46,7 @@ export function keyInput(event: { key: string; code: string }): string | null {
   return 'Keyboard/' + (key.length === 1 ? 'Numpad' : '') + name;
 }
 
-// ZSNES reads the position of the key, whatever is written on it.
+// ares reads the position of the key, whatever is written on it.
 export const physicalKeyInput = (event: { code: string }): string | null =>
   !event.code || /^(Escape|F11|Meta.*|Unidentified)$/.test(event.code) ? null : 'Keyboard/' + event.code;
 

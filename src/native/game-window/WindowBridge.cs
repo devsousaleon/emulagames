@@ -80,7 +80,7 @@ internal sealed partial class WindowBridge
     private const int ToolWindow = 0x00000080, ClipChildren = 0x02000000;
     private const uint Async = 0x4000, NoActivate = 0x0010, FrameChanged = 0x0020;
     private const uint Show = 0x0040, Hide = 0x0080, NoSize = 0x0001, NoMove = 0x0002, NoZOrder = 0x0004;
-    private const uint WmClose = 0x0010;
+    private const uint WmClose = 0x0010, WmActivate = 0x0006;
 
     private sealed class DockedWindow {
         public IntPtr Handle, Parent, Owner;
@@ -113,7 +113,7 @@ internal sealed partial class WindowBridge
     private uint lastDpi;
     private string previous = "";
     private string previousSize = "";
-    private bool sawGameWindow;
+    private bool sawGameWindow, announcedFocus;
 
     private WindowBridge(uint pid, IntPtr host, string console, bool preferGame, string display)
     {
@@ -163,7 +163,8 @@ internal sealed partial class WindowBridge
             string title = buffer.ToString();
             if (String.IsNullOrWhiteSpace(title)) return true;
 
-            bool main = snes ? title.IndexOf("ZSNES", StringComparison.OrdinalIgnoreCase) >= 0 :
+            // ares uses the name of the game as the title, so its window is recognized by the class.
+            bool main = snes ? className.ToString() == "hiroWindow" :
                 console == "ps3" ? title.StartsWith("RPCS3", StringComparison.OrdinalIgnoreCase) :
                 title.StartsWith("PCSX2", StringComparison.OrdinalIgnoreCase);
             bool game = !snes && (title.IndexOf("FPS", StringComparison.OrdinalIgnoreCase) >= 0 ||
@@ -323,6 +324,17 @@ internal sealed partial class WindowBridge
         Box size;
         if (GetClientRect(active.Handle, out size)) PublishSize(size);
         Publish("embedded");
+    }
+
+    // ares only accepts commands when its window is active, which never happens to a window inside another one.
+    private void AnnounceFocus()
+    {
+        if (console != "snes" || active == null || outside) return;
+        IntPtr foreground = GetForegroundWindow();
+        bool focused = BelongsToProcess(foreground) || (IsWindowVisible(surface) && (foreground == host || foreground == surface));
+        // The projected window also receives the real notices, so the state is repeated while the game is in use.
+        if (focused || announcedFocus) PostMessage(active.Handle, WmActivate, new IntPtr(focused ? 1 : 0), IntPtr.Zero);
+        announcedFocus = focused;
     }
 
     private bool PreferPcWindow(Candidate candidate)
@@ -541,6 +553,7 @@ internal sealed partial class WindowBridge
                 while (commands.TryDequeue(out line)) Handle(line);
                 if (quitting) break;
                 Sync();
+                AnnounceFocus();
                 UpdateFullscreenHotkey();
                 Thread.Sleep(55);
             }

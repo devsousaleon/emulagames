@@ -98,9 +98,11 @@ internal static class Program
         var updateAdapters = AbsolutePath("EMULAGAMES_UPDATE_REQUEST") is { } request
             ? new PortableUpdates(new(), () => accessToken.Value, profile, request) : null;
         // The portable launcher tells where the bundled emulators are. Other runs may point to a generated executable.
-        var pcsx2 = await Task.Run(() => BundledEmulator.Find(AbsolutePath("EMULAGAMES_PACKAGE"), "pcsx2"));
-        var bundled = new Dictionary<string, string>();
-        if (pcsx2 is not null) bundled[Platforms.Ps2] = pcsx2.Version;
+        var package = AbsolutePath("EMULAGAMES_PACKAGE");
+        var emulators = await Task.Run(() => new[] { (Console: Platforms.Ps2, Name: "pcsx2"), (Console: Platforms.Snes, Name: "ares") }
+            .Select(item => (item.Console, Emulator: BundledEmulator.Find(package, item.Name)))
+            .Where(item => item.Emulator is not null).ToDictionary(item => item.Console, item => item.Emulator!));
+        var bundled = emulators.ToDictionary(item => item.Key, item => item.Value.Version);
         var state = new AppState
         {
             Settings = settings, Bundled = bundled, Notice = notice, Version = FormsApplication.ProductVersion,
@@ -114,7 +116,7 @@ internal static class Program
         var runtime = new WindowsGameRuntime(Path.Combine(AppContext.BaseDirectory, "window-bridge.exe"), () => window.Handle, context);
         var sessions = new GameSessions(state, window, runtime, library.SaveSettings, Publish);
         var updates = new AppUpdates(state, updateAdapters, () => sessions.Active, window.Close, Publish);
-        actions = new(state, profile, library, sessions, updates, accessToken, window, new WindowsShell(), () => progress, Publish, pcsx2);
+        actions = new(state, profile, library, sessions, updates, accessToken, window, new WindowsShell(), () => progress, Publish, emulators);
 
         window.GotFocusAgain += sessions.OnFocus;
         window.WasMinimized += sessions.OnMinimize;

@@ -51,7 +51,7 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal("scph39001.bin", settings.Ps2BiosFile);
         Assert.Equal(StartModes.Desktop, settings.StartMode);
         Assert.Equal([@"D:\Jogos"], settings.GameDirectories[Platforms.Ps2]);
-        Assert.Equal([@"D:\A"], settings.GameDirectories[Platforms.Snes]);
+        Assert.Equal([@"D:\A", @"D:\B"], settings.GameDirectories[Platforms.Snes]);
         Assert.Empty(settings.GameDirectories[Platforms.Pc]);
         Assert.Equal([A], settings.PcExecutables.Keys);
         Assert.Empty(settings.GameDisplayModes);

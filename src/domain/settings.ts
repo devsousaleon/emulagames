@@ -1,4 +1,4 @@
-import type { ConsoleId, PlatformId } from './games';
+import type { PlatformId } from './games';
 import type { DisplayMode } from './session';
 
 export interface BiosOption {
@@ -21,7 +21,6 @@ export interface Settings {
   ps2BiosDirectory: string;
   ps2BiosFile: string;
   ps3Executable: string;
-  snesExecutable: string;
   gameDirectories: Record<PlatformId, string[]>;
   pcExecutables: Record<string, string>;
   gameDisplayModes: Record<string, DisplayMode>;
@@ -29,5 +28,5 @@ export interface Settings {
   playStats: Record<string, PlayRecord>;
 }
 
-export const executables = { ps2: 'ps2Executable', ps3: 'ps3Executable', snes: 'snesExecutable' } as const;
-export type SettingKey = typeof executables[ConsoleId] | 'ps2BiosDirectory';
+export const executables = { ps2: 'ps2Executable', ps3: 'ps3Executable' } as const;
+export type SettingKey = typeof executables[keyof typeof executables] | 'ps2BiosDirectory';

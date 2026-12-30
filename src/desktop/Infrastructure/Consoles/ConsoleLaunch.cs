@@ -6,13 +6,16 @@ namespace EmulaGames.Infrastructure.Consoles;
 internal static class ConsoleLaunch
 {
     public static LaunchPlan Plan(Settings settings, string data, string console, string mode, string? gamePath = null, string? name = null,
-        BundledEmulator? pcsx2 = null)
+        IReadOnlyDictionary<string, BundledEmulator>? emulators = null)
     {
         if (console != Platforms.Ps2 && mode == LaunchModes.Bios)
             throw new InvalidOperationException("Este modo de inicialização está disponível apenas no PS2.");
-        var original = settings.Executable(console);
         var emulator = Platforms.Emulator(console);
-        var bundled = console == Platforms.Ps2 && !settings.Ps2External ? pcsx2 : null;
+        BundledEmulator? bundled = null;
+        if (console != Platforms.Ps2 || !settings.Ps2External) emulators?.TryGetValue(console, out bundled);
+        if (console == Platforms.Snes && bundled is null)
+            throw new InvalidOperationException("O ares só acompanha o executável portátil do EmulaGames. Abra o jogo por ele.");
+        var original = settings.Executable(console) ?? "";
         if (bundled is null && !File.Exists(original))
             throw new InvalidOperationException("Executável do " + emulator + " indisponível. Selecione-o em Configurações.");
         if (mode == LaunchModes.Game && !File.Exists(gamePath))
@@ -39,8 +42,7 @@ internal static class ConsoleLaunch
         }
         else
         {
-            installation = Zsnes.Prepare(data, settings);
-            if (gamePath is not null) arguments = [Paths.Resolve(gamePath)];
+            (installation, arguments) = Ares.Prepare(data, bundled!, gamePath);
         }
 
         return new()

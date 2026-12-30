@@ -45,3 +45,11 @@ test('o PCSX2 integrado dispensa o executável e cede lugar ao que o usuário es
   assert.equal(checks(state, 'ps2')[0]?.status, 'error');
   assert.equal(checks(state, 'ps3')[0]?.status, 'error');
 });
+
+test('o ares só existe dentro do executável portátil', () => {
+  const state = makeState();
+  assert.equal(checks(state, 'snes')[0]?.status, 'error');
+  assert.equal(checks(state, 'snes')[0]?.fix, undefined);
+  state.bundled = { snes: '148' };
+  assert.deepEqual(checks(state, 'snes')[0], { status: 'ok', label: 'Emulador integrado', detail: 'ares 148' });
+});

@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Text;
+using EmulaGames.Application;
 using EmulaGames.Domain;
 using EmulaGames.Infrastructure;
 using EmulaGames.Infrastructure.Consoles;
@@ -94,7 +95,7 @@ public sealed class EmulatorTests : IDisposable
         // The bundled program does not depend on the external one.
         File.Delete(settings.Ps2Executable);
 
-        var plan = ConsoleLaunch.Plan(settings, data, Platforms.Ps2, LaunchModes.Bios, pcsx2: Bundled("1.0", "pcsx2-qt.exe", @"resources\a.txt"));
+        var plan = ConsoleLaunch.Plan(settings, data, Platforms.Ps2, LaunchModes.Bios, emulators: new Dictionary<string, BundledEmulator> { [Platforms.Ps2] = Bundled("1.0", "pcsx2-qt.exe", @"resources\a.txt") });
         Assert.Equal(["-datapath", data, "-nogui", "-nofullscreen", "-bios"], plan.Arguments);
         Assert.Equal(folder["dados", "emulators", "pcsx2-1.0", "pcsx2-qt.exe"], plan.Installation.Executable);
         Assert.Equal("1.0", File.ReadAllText(folder["dados", "emulators", "pcsx2-1.0", "resources", "a.txt"]));
@@ -127,7 +128,7 @@ public sealed class EmulatorTests : IDisposable
     [Fact]
     public void Um_PCSX2_externo_escolhido_tem_prioridade_sobre_o_integrado()
     {
-        var plan = ConsoleLaunch.Plan(Ps2Settings() with { Ps2External = true }, folder["dados"], Platforms.Ps2, LaunchModes.Menu, pcsx2: Bundled("1.0", "pcsx2-qt.exe"));
+        var plan = ConsoleLaunch.Plan(Ps2Settings() with { Ps2External = true }, folder["dados"], Platforms.Ps2, LaunchModes.Menu, emulators: new Dictionary<string, BundledEmulator> { [Platforms.Ps2] = Bundled("1.0", "pcsx2-qt.exe") });
         Assert.Equal(folder["dados", "pcsx2", "pcsx2-qt.exe"], plan.Installation.Executable);
         Assert.Empty(plan.Arguments);
     }
@@ -185,17 +186,31 @@ public sealed class EmulatorTests : IDisposable
     }
 
     [Fact]
-    public void Prepara_o_perfil_do_ZSNES_sem_perder_configuracoes()
+    public void O_ares_abre_so_a_imagem_e_aproveita_os_saves_do_ZSNES()
     {
-        folder.Write(@"emu\zsnesw.exe", "exe");
-        folder.Write(@"emu\zsnesw.cfg", "cvidmode=3\r\nROMPath=\"C:\\\\X\\\\\"\r\nOutro=1\r\n");
-        var settings = new Settings { SnesExecutable = folder["emu", "zsnesw.exe"] }.WithDirectories(Platforms.Snes, [@"D:\Ação"]);
-        var plan = ConsoleLaunch.Plan(settings, folder["dados"], Platforms.Snes, LaunchModes.Menu);
-        Assert.Equal("Interface do ZSNES", plan.Label);
-        var config = Files.ReadOptional(folder["dados", "zsnes", "zsnesw.cfg"], Files.Latin1)!;
-        Assert.StartsWith("cvidmode=5\r\nROMPath=\"D:\\\\Ação\\\\\"\r\nOutro=1\r\n", config);
-        var invalid = settings.WithDirectories(Platforms.Snes, [@"D:\日本"]);
-        Assert.Throws<InvalidOperationException>(() => ConsoleLaunch.Plan(invalid, folder["dados"], Platforms.Snes, LaunchModes.Menu));
+        var game = folder.Write(@"roms\Jogo [!].smc", "rom");
+        folder.Write(@"roms\Jogo [!].srm", "save");
+        var emulators = new Dictionary<string, BundledEmulator> { [Platforms.Snes] = Bundled("148", "ares.exe") };
+        LaunchPlan Plan(string mode, string? path = null) => ConsoleLaunch.Plan(new(), folder["dados"], Platforms.Snes, mode, path, emulators: emulators);
+
+        var plan = Plan(LaunchModes.Game, game);
+        Assert.Equal(folder["dados", "emulators", "pcsx2-148", "ares.exe"], plan.Installation.Executable);
+        Assert.Equal(["--settings-file", folder["dados", "ares", "settings.bml"]], plan.Arguments.Take(2));
+        Assert.Contains("Paths/Saves=" + folder["dados", "ares", "saves"].Replace('\\', '/') + "/", plan.Arguments);
+        Assert.Contains("VirtualPad1/Start=0x1/0/91", plan.Arguments);
+        Assert.Equal(["--kiosk", "--system", "Super Famicom", game], plan.Arguments.Skip(plan.Arguments.Count - 4));
+        var save = folder["dados", "ares", "saves", "Super Famicom", "Jogo [!].ram"];
+        Assert.Equal("save", File.ReadAllText(save));
+
+        // What the user has already played or chosen in ares stays.
+        File.WriteAllText(save, "novo");
+        folder.Write(@"dados\ares\settings.bml", "Video\n");
+        Plan(LaunchModes.Game, game);
+        Assert.Equal("novo", File.ReadAllText(save));
+        Assert.Equal("Video\n", File.ReadAllText(folder["dados", "ares", "settings.bml"]));
+        Assert.DoesNotContain("--kiosk", Plan(LaunchModes.Menu).Arguments);
+        Assert.Contains("executável portátil", Assert.Throws<InvalidOperationException>(
+            () => ConsoleLaunch.Plan(new(), folder["dados"], Platforms.Snes, LaunchModes.Menu)).Message);
     }
 
     [Fact]

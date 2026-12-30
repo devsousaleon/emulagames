@@ -10,7 +10,7 @@ export type ControlButton = typeof controlButtons[number];
 export interface ControllerPort {
   connected: boolean;
   vibration: boolean;
-  /** Inputs in the format of PCSX2, such as SDL-0/FaceSouth or Keyboard/K. ZSNES uses the physical keys, such as Keyboard/KeyK. */
+  /** Inputs in the format of PCSX2, such as SDL-0/FaceSouth or Keyboard/K. ares uses the physical keys, such as Keyboard/KeyK. */
   bindings: Partial<Record<ControlButton, string[]>>;
   /** Present when each player uses a single device: SDL-0, Keyboard or a name known only by the emulator. */
   device?: string | null;

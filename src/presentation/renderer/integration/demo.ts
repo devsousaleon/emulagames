@@ -20,14 +20,14 @@ export function demoSnapshot(base: Snapshot): Snapshot {
     ...base,
     games: games.sort((left, right) => left.name.localeCompare(right.name, 'pt-BR')),
     installed: { ps2: true, ps3: true, snes: true },
-    bundled: { ps2: '2.8.2' },
+    bundled: { ps2: '2.8.2', snes: '148' },
     ps3Firmware: true,
     version: '0.4.0',
     update: { phase: 'ready', version: '0.5.0' },
     settings: {
       ...base.settings,
       ps2Executable: 'C:\\Emuladores\\PCSX2\\pcsx2-qt.exe', ps3Executable: 'C:\\Emuladores\\RPCS3\\rpcs3.exe',
-      snesExecutable: 'C:\\Emuladores\\ZSNES\\zsnesw.exe', ps2BiosDirectory: 'C:\\Emuladores\\PCSX2\\bios',
+      ps2BiosDirectory: 'C:\\Emuladores\\PCSX2\\bios',
       gameDirectories: { ps2: ['D:\\Jogos\\PS2'], ps3: ['D:\\Jogos\\PS3'], snes: ['D:\\Jogos\\SNES'], pc: ['D:\\Jogos\\PC'] },
       favorites: ['0'.repeat(24), (7).toString(16).padStart(24, '0')],
       playStats: {
