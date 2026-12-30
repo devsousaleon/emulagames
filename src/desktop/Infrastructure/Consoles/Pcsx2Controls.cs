@@ -46,7 +46,7 @@ internal static class Pcsx2Controls
 
     private static List<string> Lines(string ini) => [.. Regex.Split(ini, @"\r?\n")];
 
-    public static Ps2Controls Load(string data)
+    public static Controls Load(string data)
     {
         var lines = Lines(Files.ReadOptional(IniFile(data), Files.Utf8) ?? "");
         return new([.. Enumerable.Range(0, PortCount).Select(port =>
@@ -64,7 +64,8 @@ internal static class Pcsx2Controls
 
     public static void Save(string data, IReadOnlyList<ControllerPort> ports)
     {
-        if (ports.Count != PortCount || !ports.All(IsValid)) throw new ArgumentException("Configuração de controles inválida.");
+        if (ports.Count != PortCount || !ports.All(ControlsInput.IsValid) || ports.Any(port => port.Bindings.Keys.Any(button => !Layout.Any(item => item.Button == button))))
+            throw new ArgumentException("Configuração de controles inválida.");
         var file = IniFile(data);
         var ini = Files.ReadOptional(file, Files.Utf8) ?? "";
         for (var port = 0; port < PortCount; port++) ini = Write(ini, port, ports[port]);
@@ -78,10 +79,6 @@ internal static class Pcsx2Controls
         var lines = Lines(ini);
         return Find(lines, Section(0)).Start < 0 ? Write(ini, 0, Defaults[0]) : ini;
     }
-
-    private static bool IsValid(ControllerPort port) =>
-        port?.Bindings is { } bindings && bindings.All(entry => Layout.Any(item => item.Button == entry.Key) && entry.Value is { Count: <= 8 } inputs
-            && inputs.All(input => input is not null && Regex.IsMatch(input, @"^[\x21-\x7e][\x20-\x7e]{0,198}[\x21-\x7e]\z")));
 
     // Other settings of the section, such as the dead zone, keep the values chosen in PCSX2.
     private static string Write(string ini, int port, ControllerPort controls)

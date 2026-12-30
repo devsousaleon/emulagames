@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { ControllerPort } from '../src/domain/controls';
-import { ps2Buttons } from '../src/domain/controls';
-import { assign, inputLabel, keyInput, padInputs, repeatedInputs } from '../src/presentation/renderer/integration/ps2Input';
+import { controlButtons } from '../src/domain/controls';
+import { assign, inputLabel, keyInput, onDevice, padInputs, physicalKeyInput, repeatedInputs } from '../src/presentation/renderer/integration/controlInput';
 
 const pad = (values: Record<number, number> = {}, axes = [0, 0, 0, 0], mapping = 'standard') => ({
   mapping, axes, buttons: Array.from({ length: 17 }, (_, button) => ({ value: values[button] ?? 0, pressed: (values[button] ?? 0) > 0 })),
 });
 const port = (bindings: Partial<ControllerPort['bindings']>): ControllerPort => ({
-  connected: true, vibration: true, bindings: { ...Object.fromEntries(ps2Buttons.map(button => [button, []])), ...bindings } as ControllerPort['bindings'],
+  connected: true, vibration: true, bindings: { ...Object.fromEntries(controlButtons.map(button => [button, []])), ...bindings } as ControllerPort['bindings'],
 });
 
 test('botões, gatilhos e analógicos usam os nomes do PCSX2', () => {
@@ -40,5 +40,22 @@ test('trocar o controle preserva o teclado', () => {
 
 test('comandos desconhecidos aparecem como estão no PCSX2', () => {
   assert.deepEqual(['SDL-0/FaceSouth', 'SDL-1/-LeftY', 'Keyboard/Return', 'Keyboard/Numpad4', 'XInput-0/A', 'SDL-0/Back & SDL-0/Start'].map(inputLabel),
-    ['A / ✕', 'Analógico esq. ↑ (controle 2)', 'Enter', 'Num 4', 'XInput-0/A', 'SDL-0/Back & SDL-0/Start']);
+    ['A / ✕', 'Analógico esq. ↑ (controle 2)', 'Enter', 'Num 4', 'XInput-0/A', 'Select + Start']);
+});
+
+test('o PS3 usa um dispositivo por jogador', () => {
+  const pad = { ...port({ Cross: ['SDL-0/FaceSouth'], PS: ['SDL-0/Back & SDL-0/Start', 'SDL-0/Guide'] }), device: 'SDL-0' };
+  const keyboard = { ...port({ Cross: ['Keyboard/X'] }), device: 'Keyboard' };
+  const second = onDevice(assign(pad, 'Cross', 'pad', 'SDL-3/FaceEast'), 'SDL-1', [pad, keyboard]);
+  assert.deepEqual([second.device, second.bindings.Cross, second.bindings.PS], ['SDL-1', ['SDL-1/FaceEast'], ['SDL-1/Back & SDL-1/Start', 'SDL-1/Guide']]);
+  assert.deepEqual(onDevice(second, 'Keyboard', [pad, keyboard]).bindings.Cross, ['Keyboard/X']);
+  assert.deepEqual(onDevice(keyboard, 'SDL-2', [pad, keyboard]).bindings.Cross, ['SDL-2/FaceSouth']);
+  assert.equal(inputLabel('SDL-0/Back & SDL-0/Start'), 'Select + Start');
+});
+
+test('o Super Nintendo usa a posição da tecla', () => {
+  assert.deepEqual(['KeyK', 'ShiftRight', 'F11', 'Escape'].map(code => physicalKeyInput({ code })), ['Keyboard/KeyK', 'Keyboard/ShiftRight', null, null]);
+  assert.deepEqual(['KeyK', 'Digit7', 'ShiftRight', 'Numpad4', 'NumpadAdd', 'ArrowUp'].map(key => inputLabel('Keyboard/' + key)), ['K', '7', 'Shift direito', 'Num 4', 'Num +', '↑']);
+  const mixed = { ...port({ A: ['SDL-0/FaceSouth'] }), device: 'Keyboard' };
+  assert.deepEqual(assign(mixed, 'A', 'keyboard', 'Keyboard/KeyK').bindings.A, ['Keyboard/KeyK']);
 });

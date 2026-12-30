@@ -1,5 +1,5 @@
-import type { ControllerPort, Ps2Button } from '../../../domain/controls';
-import { ps2Buttons } from '../../../domain/controls';
+import type { ControlButton, ControllerPort } from '../../../domain/controls';
+import { controlButtons } from '../../../domain/controls';
 
 export type InputKind = 'pad' | 'keyboard';
 
@@ -31,6 +31,8 @@ const keyLabels: Record<string, string> = {
   Up: '↑', Down: '↓', Left: '←', Right: '→', Return: 'Enter', Space: 'Espaço', Control: 'Ctrl', Ccedilla: 'Ç',
   Comma: ',', Period: '.', Semicolon: ';', Slash: '/', Backslash: '\\', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']',
   Apostrophe: '\'', QuoteLeft: '`', Plus: '+', Asterisk: '*',
+  ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Quote: '\'', Backquote: '`', Multiply: '*', Add: '+', Subtract: '-', Divide: '/', Decimal: ',',
+  ShiftLeft: 'Shift esquerdo', ShiftRight: 'Shift direito', ControlLeft: 'Ctrl esquerdo', ControlRight: 'Ctrl direito', AltLeft: 'Alt', AltRight: 'Alt Gr',
 };
 
 export function keyInput(event: { key: string; code: string }): string | null {
@@ -43,6 +45,10 @@ export function keyInput(event: { key: string; code: string }): string | null {
   // With Num Lock off, these keys work as the arrows and the others.
   return 'Keyboard/' + (key.length === 1 ? 'Numpad' : '') + name;
 }
+
+// ZSNES reads the position of the key, whatever is written on it.
+export const physicalKeyInput = (event: { code: string }): string | null =>
+  !event.code || /^(Escape|F11|Meta.*|Unidentified)$/.test(event.code) ? null : 'Keyboard/' + event.code;
 
 // Only the standard layout tells which button is which.
 export const isSupported = (pad: Pick<Pad, 'mapping'>) => pad.mapping === 'standard';
@@ -60,26 +66,38 @@ export function padInputs(pads: readonly (Pad | null)[]): string[] {
 
 export const inputKind = (input: string): InputKind => input.startsWith('Keyboard/') ? 'keyboard' : 'pad';
 
-export function inputLabel(input: string) {
+export function inputLabel(input: string): string {
+  if (input.includes(' & ')) return input.split(' & ').map(inputLabel).join(' + ');
   const [, device, number, name] = /^(SDL|Keyboard)(?:-(\d+))?\/([^&]+)$/.exec(input) ?? [];
-  // Combinations and other devices can only be made in PCSX2, so they appear as they are.
-  if (!name) return input;
+  // Other devices can only be chosen in the emulator, so their inputs appear as they are.
+  if (!name) return input.replace(/^Other\//, '');
   if (device === 'Keyboard') {
-    const key = name.replace(/^Numpad(?=.)/, '');
-    return (key === name ? '' : 'Num ') + (keyLabels[key] ?? key);
+    const key = name.replace(/^(?:Numpad(?=.)|(?:Key|Digit)(?=.$))/, '');
+    return (name.startsWith('Numpad') ? 'Num ' : '') + (keyLabels[key] ?? key);
   }
   const label = padLabels[name];
   return label ? label + (number === '0' ? '' : ' (controle ' + (Number(number) + 1) + ')') : input;
 }
 
 // The keyboard and the controller are changed separately, so assigning one keeps the other.
-export function assign(port: ControllerPort, button: Ps2Button, kind: InputKind, input: string | null): ControllerPort {
-  const others = port.bindings[button].filter(item => inputKind(item) !== kind);
+export function assign(port: ControllerPort, button: ControlButton, kind: InputKind, input: string | null): ControllerPort {
+  const others = port.device ? [] : (port.bindings[button] ?? []).filter(item => inputKind(item) !== kind);
+  // Any controller can be used to choose the button of the one that belongs to the player.
+  if (input && kind === 'pad' && port.device) input = input.replace(/^SDL-\d+/, port.device);
   const inputs = !input ? others : kind === 'pad' ? [input, ...others] : [...others, input];
   return { ...port, bindings: { ...port.bindings, [button]: inputs } };
 }
 
+const isPad = (device: string) => device.startsWith('SDL-');
+
+/** Changing between controllers keeps the buttons. A different kind of device starts with its default ones. */
+export function onDevice(port: ControllerPort, device: string, defaults: ControllerPort[]): ControllerPort {
+  const source = port.device && isPad(port.device) && isPad(device) ? port : defaults.find(item => isPad(item.device ?? '') === isPad(device)) ?? port;
+  const bindings = Object.fromEntries(Object.entries(source.bindings).map(([button, inputs]) => [button, inputs.map(input => input.replace(/SDL-\d+/g, device))]));
+  return { ...port, device, bindings };
+}
+
 export function repeatedInputs(port: ControllerPort) {
-  const inputs = ps2Buttons.flatMap(button => port.bindings[button]);
+  const inputs = controlButtons.flatMap(button => port.bindings[button] ?? []);
   return new Set(inputs.filter((input, index) => inputs.indexOf(input) !== index));
 }

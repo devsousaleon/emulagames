@@ -58,8 +58,18 @@ internal sealed class DesktopActions
         On("useBundledPs2", _ => UseBundledPs2());
         On("openPcsx2SourcePage", _ => { if (pcsx2 is not null) shell.OpenPage(Pcsx2SourcePage + pcsx2.Version); });
         On("setBios", args => SetBios(Text(args, 0)));
-        actions["ps2Controls"] = async _ => await Task.Run(() => Pcsx2Controls.Load(userData));
-        On("savePs2Controls", args => SavePs2Controls(args));
+        actions["controls"] = async args =>
+        {
+            var console = ControlsConsole(args);
+            var executable = state.Settings.Executable(console);
+            return await Task.Run(() => console switch
+            {
+                Platforms.Ps2 => Pcsx2Controls.Load(userData),
+                Platforms.Ps3 => Rpcs3Controls.Load(executable),
+                _ => ZsnesControls.Load(userData, executable),
+            });
+        };
+        On("saveControls", SaveControls);
         On("openPs3FirmwarePage", _ => shell.OpenPage(Ps3FirmwarePage));
         On("addDirectory", args => AddDirectory(Text(args, 0)));
         On("removeDirectory", args => RemoveDirectory(Text(args, 0), Text(args, 1)));
@@ -161,12 +171,22 @@ internal sealed class DesktopActions
         publish();
     }
 
-    private Task SavePs2Controls(JsonElement args)
+    private static string ControlsConsole(JsonElement args) =>
+        Text(args, 0) is Platforms.Ps2 or Platforms.Ps3 or Platforms.Snes ? Text(args, 0)! : throw new ArgumentException("Console inválido.");
+
+    private Task SaveControls(JsonElement args)
     {
         // The emulator writes the same file when it closes, which would discard the change.
         if (sessions.Active) throw new InvalidOperationException("Encerre a sessão atual para alterar os controles.");
-        var ports = args.GetArrayLength() > 0 ? args[0].Deserialize<ControllerPort[]>(Fields) : null;
-        return Task.Run(() => Pcsx2Controls.Save(userData, ports ?? []));
+        var console = ControlsConsole(args);
+        var executable = state.Settings.Executable(console);
+        var ports = (args.GetArrayLength() > 1 ? args[1].Deserialize<ControllerPort[]>(Fields) : null) ?? [];
+        return Task.Run(() =>
+        {
+            if (console == Platforms.Ps2) Pcsx2Controls.Save(userData, ports);
+            else if (console == Platforms.Ps3) Rpcs3Controls.Save(executable, ports);
+            else ZsnesControls.Save(userData, executable, ports);
+        });
     }
 
     private async Task SetStartMode(string? mode)

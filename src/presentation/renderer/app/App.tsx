@@ -22,6 +22,8 @@ import Typography from '@mui/material/Typography';
 import { alpha } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useEffect, useRef, useState } from 'react';
+import { controlsConsoles } from '../../../domain/controls';
+import type { ControlsConsole } from '../../../domain/controls';
 import { systems } from '../../../domain/games';
 import type { ConsoleId, LibraryGame, PlatformId } from '../../../domain/games';
 import type { LaunchMode, Session } from '../../../domain/session';
@@ -29,8 +31,8 @@ import { AnimatedBackground } from '../components/AnimatedBackground';
 import { CommandPalette } from '../components/CommandPalette';
 import type { PaletteAction } from '../components/CommandPalette';
 import { GameDetails } from '../components/GameDetails';
+import { ControlsDialog } from '../components/ControlsDialog';
 import { KeyHint } from '../components/Marks';
-import { Ps2ControlsDialog } from '../components/Ps2ControlsDialog';
 import { PageTransition } from '../components/PageTransition';
 import { Sidebar } from '../components/Sidebar';
 import type { NavTarget } from '../components/Sidebar';
@@ -45,6 +47,7 @@ import { SettingsPage } from '../pages/SettingsPage';
 import { TvLaunch } from '../pages/TvLaunch';
 import { TvMode } from '../pages/TvMode';
 import type { Appearance } from '../theme/appearance';
+import { platformNames } from './games';
 import { pageTitles } from './navigation';
 import type { Page } from './navigation';
 
@@ -55,7 +58,7 @@ export function App({ appearance }: { appearance: Appearance }) {
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [detailsId, setDetailsId] = useState<string | null>(null);
   const [palette, setPalette] = useState(false);
-  const [controls, setControls] = useState(false);
+  const [controls, setControls] = useState<ControlsConsole | null>(null);
   const [tv, setTv] = useState(false);
   const [updateDismissed, setUpdateDismissed] = useState(false);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sidebar-collapsed') === 'true');
@@ -143,7 +146,10 @@ export function App({ appearance }: { appearance: Appearance }) {
     { id: 'go-library', label: 'Ir para Biblioteca', icon: GridViewOutlined, run: () => goToLibrary() },
     { id: 'go-favorites', label: 'Ver favoritos', icon: StarBorder, run: () => goToLibrary(undefined, true) },
     { id: 'go-settings', label: 'Abrir Configurações', icon: SettingsOutlined, keywords: 'bios pastas emuladores aparência cor', run: openSettings },
-    { id: 'ps2-controls', label: 'Configurar controles do PS2', icon: SportsEsportsOutlined, keywords: 'botões teclado joystick playstation', disabled: !desktop, run: () => setControls(true) },
+    ...controlsConsoles.map(console => ({
+      id: console + '-controls', label: 'Configurar controles do ' + platformNames[console], icon: SportsEsportsOutlined,
+      keywords: console + ' botões teclado joystick', disabled: !desktop, run: () => setControls(console),
+    })),
     { id: 'mode', label: modeLabel, icon: ModeIcon, keywords: 'tema aparência cor', run: toggleMode },
     { id: 'tv', label: 'Entrar no Modo TV', icon: TvOutlined, keywords: 'controle sofá tela cheia', disabled: !!state.session, run: () => setTv(true) },
     { id: 'refresh', label: 'Atualizar biblioteca', icon: Refresh, keywords: 'detectar escanear', disabled: !desktop || refreshing, run: refresh },
@@ -211,7 +217,7 @@ export function App({ appearance }: { appearance: Appearance }) {
             favoritesOnly={favoritesOnly} setFavoritesOnly={setFavoritesOnly} disabled={disabled}
             pcDisabled={!desktop || busy} openSettings={openSettings} choose={choose} play={play} openDetails={openDetails}/>}
           {page === 'settings' && <SettingsPage state={state} ready={ready} busy={busy} run={run} desktop={desktop}
-            reviewPcGames={() => goToLibrary('pc')} openControls={() => setControls(true)} appearance={appearance}/>}
+            reviewPcGames={() => goToLibrary('pc')} openControls={setControls} appearance={appearance}/>}
           {inSession && state.session && desktop && <SessionPage session={state.session} busy={busy} run={run} refreshButton={refreshButton} desktop={desktop}/>}
         </PageTransition>
       </Box>
@@ -219,7 +225,7 @@ export function App({ appearance }: { appearance: Appearance }) {
     {details && !inSession && <GameDetails game={details} state={state} disabled={disabled} pcDisabled={!desktop || busy}
       close={() => setDetailsId(null)} play={play} toggleFavorite={toggleFavorite} showInFolder={showInFolder}
       choosePcExecutable={choosePcExecutable}/>}
-    {controls && desktop && !inSession && <Ps2ControlsDialog desktop={desktop} locked={!!state.session} close={() => setControls(false)}/>}
+    {controls && desktop && !inSession && <ControlsDialog console={controls} desktop={desktop} locked={!!state.session} close={() => setControls(null)}/>}
     {palette && !inSession && <CommandPalette state={state} disabled={disabled} actions={actions}
       close={() => setPalette(false)} play={play} openDetails={openDetails}/>}
   </Box>;

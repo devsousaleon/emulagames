@@ -26,6 +26,8 @@ import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 import type { SvgIconComponent } from '@mui/icons-material';
 import { useState } from 'react';
+import { controlsConsoles } from '../../../domain/controls';
+import type { ControlsConsole } from '../../../domain/controls';
 import { platformIds, systems } from '../../../domain/games';
 import { startModes } from '../../../domain/settings';
 import type { SettingKey, StartMode } from '../../../domain/settings';
@@ -139,7 +141,7 @@ function UpdateCard({ state, disabled, run, desktop }: { state: Snapshot; disabl
 }
 
 export function SettingsPage({ state, ready, busy, run, desktop, reviewPcGames, openControls, appearance }: {
-  state: Snapshot; ready: boolean; busy: boolean; run: Run; desktop?: DesktopApi; reviewPcGames: () => void; openControls: () => void; appearance: Appearance;
+  state: Snapshot; ready: boolean; busy: boolean; run: Run; desktop?: DesktopApi; reviewPcGames: () => void; openControls: (console: ControlsConsole) => void; appearance: Appearance;
 }) {
   const disabled = !desktop || busy;
   const bundledPs2 = usesBundled(state, 'ps2');
@@ -175,10 +177,11 @@ export function SettingsPage({ state, ready, busy, run, desktop, reviewPcGames, 
     <StartCard mode={state.settings.startMode} disabled={disabled} run={run} desktop={desktop}/>
     <Card component="section" aria-labelledby="controls-card-title" sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 3, mb: 2, px: 3, py: 2.5 }}>
       <Box sx={{ flex: 1, minWidth: 200 }}>
-        <Typography id="controls-card-title" variant="h2">Controles do PlayStation 2</Typography>
+        <Typography id="controls-card-title" variant="h2">Controles</Typography>
         <Typography variant="body2" sx={{ color: 'text.secondary' }}>Escolha os botões do controle e do teclado de cada jogador.</Typography>
       </Box>
-      <Button variant="outlined" color="inherit" startIcon={<SportsEsportsOutlined/>} disabled={!desktop} onClick={openControls}>Configurar</Button>
+      {controlsConsoles.map(console => <Button key={console} variant="outlined" color="inherit" startIcon={<SportsEsportsOutlined/>} disabled={!desktop}
+        onClick={() => openControls(console)}>{platformNames[console]}</Button>)}
     </Card>
     <UpdateCard state={state} disabled={disabled} run={run} desktop={desktop}/>
     <Card component="section" aria-labelledby="setup-title" sx={{ display: 'flex', alignItems: 'center', gap: 3, mb: 2, px: 3, py: 2.5 }}>

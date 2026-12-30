@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { inputKind, isSupported, keyInput, padInputs } from './ps2Input';
-import type { InputKind } from './ps2Input';
+import { inputKind, isSupported, padInputs } from './controlInput';
+import type { InputKind, keyInput } from './controlInput';
 
 // Tells which inputs are pressed. While capturing, delivers the next one of the requested kind.
-export function useInputs(capture: InputKind | null, onInput: (input: string | null) => void) {
+export function useInputs(capture: InputKind | null, readKey: typeof keyInput, onInput: (input: string | null) => void) {
   const [pressed, setPressed] = useState<readonly string[]>([]);
   const [unsupported, setUnsupported] = useState(false);
   const handler = useRef(onInput);
@@ -30,7 +30,7 @@ export function useInputs(capture: InputKind | null, onInput: (input: string | n
       frame = requestAnimationFrame(poll);
     };
     const onKey = (event: KeyboardEvent) => {
-      const input = keyInput(event);
+      const input = readKey(event);
       if (event.type === 'keyup') {
         if (input) keys.delete(input);
         return;
@@ -55,6 +55,6 @@ export function useInputs(capture: InputKind | null, onInput: (input: string | n
       window.removeEventListener('keyup', onKey, true);
       window.removeEventListener('blur', release);
     };
-  }, [capture]);
+  }, [capture, readKey]);
   return { pressed, unsupported };
 }
