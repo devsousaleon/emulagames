@@ -9,6 +9,7 @@ import Refresh from '@mui/icons-material/Refresh';
 import Search from '@mui/icons-material/Search';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
 import SmartDisplayOutlined from '@mui/icons-material/SmartDisplayOutlined';
+import SportsEsportsOutlined from '@mui/icons-material/SportsEsportsOutlined';
 import StarBorder from '@mui/icons-material/StarBorder';
 import TvOutlined from '@mui/icons-material/TvOutlined';
 import Alert from '@mui/material/Alert';
@@ -29,6 +30,7 @@ import { CommandPalette } from '../components/CommandPalette';
 import type { PaletteAction } from '../components/CommandPalette';
 import { GameDetails } from '../components/GameDetails';
 import { KeyHint } from '../components/Marks';
+import { Ps2ControlsDialog } from '../components/Ps2ControlsDialog';
 import { PageTransition } from '../components/PageTransition';
 import { Sidebar } from '../components/Sidebar';
 import type { NavTarget } from '../components/Sidebar';
@@ -53,6 +55,7 @@ export function App({ appearance }: { appearance: Appearance }) {
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [detailsId, setDetailsId] = useState<string | null>(null);
   const [palette, setPalette] = useState(false);
+  const [controls, setControls] = useState(false);
   const [tv, setTv] = useState(false);
   const [updateDismissed, setUpdateDismissed] = useState(false);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sidebar-collapsed') === 'true');
@@ -89,13 +92,13 @@ export function App({ appearance }: { appearance: Appearance }) {
     if (startMode === 'tv') setTv(true);
   }, [ready, startMode]);
   // Chromium only reveals a controller after one of its buttons is pressed.
-  useGamepad(!!desktop && startMode === 'auto' && !tv && !state.session, () => {
+  useGamepad(!!desktop && startMode === 'auto' && !tv && !controls && !state.session, () => {
     setPalette(false);
     setTv(true);
   });
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && page !== 'session' && !tvActive) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && page !== 'session' && !tvActive && !controls) {
         event.preventDefault();
         setDetailsId(null);
         setPalette(value => !value);
@@ -103,7 +106,7 @@ export function App({ appearance }: { appearance: Appearance }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [page, tvActive]);
+  }, [page, tvActive, controls]);
 
   const refreshButton = desktop && <Button variant="outlined" color="inherit" startIcon={<Refresh/>} disabled={busy || refreshing} aria-busy={refreshing}
     title="Atualizar a biblioteca e a detecção dos emuladores" onClick={refresh}>{refreshing ? 'Atualizando…' : 'Atualizar'}</Button>;
@@ -140,6 +143,7 @@ export function App({ appearance }: { appearance: Appearance }) {
     { id: 'go-library', label: 'Ir para Biblioteca', icon: GridViewOutlined, run: () => goToLibrary() },
     { id: 'go-favorites', label: 'Ver favoritos', icon: StarBorder, run: () => goToLibrary(undefined, true) },
     { id: 'go-settings', label: 'Abrir Configurações', icon: SettingsOutlined, keywords: 'bios pastas emuladores aparência cor', run: openSettings },
+    { id: 'ps2-controls', label: 'Configurar controles do PS2', icon: SportsEsportsOutlined, keywords: 'botões teclado joystick playstation', disabled: !desktop, run: () => setControls(true) },
     { id: 'mode', label: modeLabel, icon: ModeIcon, keywords: 'tema aparência cor', run: toggleMode },
     { id: 'tv', label: 'Entrar no Modo TV', icon: TvOutlined, keywords: 'controle sofá tela cheia', disabled: !!state.session, run: () => setTv(true) },
     { id: 'refresh', label: 'Atualizar biblioteca', icon: Refresh, keywords: 'detectar escanear', disabled: !desktop || refreshing, run: refresh },
@@ -207,7 +211,7 @@ export function App({ appearance }: { appearance: Appearance }) {
             favoritesOnly={favoritesOnly} setFavoritesOnly={setFavoritesOnly} disabled={disabled}
             pcDisabled={!desktop || busy} openSettings={openSettings} choose={choose} play={play} openDetails={openDetails}/>}
           {page === 'settings' && <SettingsPage state={state} ready={ready} busy={busy} run={run} desktop={desktop}
-            reviewPcGames={() => goToLibrary('pc')} appearance={appearance}/>}
+            reviewPcGames={() => goToLibrary('pc')} openControls={() => setControls(true)} appearance={appearance}/>}
           {inSession && state.session && desktop && <SessionPage session={state.session} busy={busy} run={run} refreshButton={refreshButton} desktop={desktop}/>}
         </PageTransition>
       </Box>
@@ -215,6 +219,7 @@ export function App({ appearance }: { appearance: Appearance }) {
     {details && !inSession && <GameDetails game={details} state={state} disabled={disabled} pcDisabled={!desktop || busy}
       close={() => setDetailsId(null)} play={play} toggleFavorite={toggleFavorite} showInFolder={showInFolder}
       choosePcExecutable={choosePcExecutable}/>}
+    {controls && desktop && !inSession && <Ps2ControlsDialog desktop={desktop} locked={!!state.session} close={() => setControls(false)}/>}
     {palette && !inSession && <CommandPalette state={state} disabled={disabled} actions={actions}
       close={() => setPalette(false)} play={play} openDetails={openDetails}/>}
   </Box>;

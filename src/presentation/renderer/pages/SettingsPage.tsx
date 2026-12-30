@@ -138,8 +138,8 @@ function UpdateCard({ state, disabled, run, desktop }: { state: Snapshot; disabl
   </Card>;
 }
 
-export function SettingsPage({ state, ready, busy, run, desktop, reviewPcGames, appearance }: {
-  state: Snapshot; ready: boolean; busy: boolean; run: Run; desktop?: DesktopApi; reviewPcGames: () => void; appearance: Appearance;
+export function SettingsPage({ state, ready, busy, run, desktop, reviewPcGames, openControls, appearance }: {
+  state: Snapshot; ready: boolean; busy: boolean; run: Run; desktop?: DesktopApi; reviewPcGames: () => void; openControls: () => void; appearance: Appearance;
 }) {
   const disabled = !desktop || busy;
   const bundledPs2 = usesBundled(state, 'ps2');
@@ -173,6 +173,13 @@ export function SettingsPage({ state, ready, busy, run, desktop, reviewPcGames, 
     </Box>
     <AppearanceCard appearance={appearance}/>
     <StartCard mode={state.settings.startMode} disabled={disabled} run={run} desktop={desktop}/>
+    <Card component="section" aria-labelledby="controls-card-title" sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 3, mb: 2, px: 3, py: 2.5 }}>
+      <Box sx={{ flex: 1, minWidth: 200 }}>
+        <Typography id="controls-card-title" variant="h2">Controles do PlayStation 2</Typography>
+        <Typography variant="body2" sx={{ color: 'text.secondary' }}>Escolha os botões do controle e do teclado de cada jogador.</Typography>
+      </Box>
+      <Button variant="outlined" color="inherit" startIcon={<SportsEsportsOutlined/>} disabled={!desktop} onClick={openControls}>Configurar</Button>
+    </Card>
     <UpdateCard state={state} disabled={disabled} run={run} desktop={desktop}/>
     <Card component="section" aria-labelledby="setup-title" sx={{ display: 'flex', alignItems: 'center', gap: 3, mb: 2, px: 3, py: 2.5 }}>
       <Box role="img" aria-label={done + ' de ' + checks.length + ' itens prontos'} sx={{ position: 'relative', display: 'grid', placeItems: 'center', flex: 'none' }}>
