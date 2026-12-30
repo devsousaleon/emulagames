@@ -27,6 +27,8 @@ const desktop: DesktopApi = {
   clearUpdateToken: () => ipcRenderer.invoke('arcade:clear-update-token'),
   openUpdateTokenPage: () => ipcRenderer.invoke('arcade:open-update-token-page'),
   setTvFullscreen: active => ipcRenderer.invoke('arcade:tv-fullscreen', active),
+  quit: () => ipcRenderer.invoke('arcade:quit'),
+  shutdownComputer: () => ipcRenderer.invoke('arcade:shutdown-computer'),
   viewport: bounds => ipcRenderer.send('arcade:viewport', bounds),
   onSnapshot: callback => {
     const listener = (_event: Electron.IpcRendererEvent, snapshot: Snapshot) => callback(snapshot);

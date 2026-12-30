@@ -41,6 +41,8 @@ export interface DesktopApi {
   clearUpdateToken(): Promise<void>;
   openUpdateTokenPage(): Promise<void>;
   setTvFullscreen(active: boolean): Promise<void>;
+  quit(): Promise<void>;
+  shutdownComputer(): Promise<void>;
   viewport(bounds: Viewport | null): void;
   onSnapshot(callback: (snapshot: Snapshot) => void): () => void;
   onStartup(callback: (progress: StartupProgress) => void): () => void;

@@ -24,7 +24,7 @@ const ps3FirmwarePage = 'https://www.playstation.com/pt-br/support/hardware/ps3/
 const updateTokenPage = 'https://github.com/settings/personal-access-tokens/new';
 
 export function registerDesktopHandlers({
-  window, viewUrl, state, userData, library, sessions, updates, accessToken, getStartup, publish,
+  window, viewUrl, state, userData, library, sessions, updates, accessToken, shutdownComputer, getStartup, publish,
 }: {
   window: BrowserWindow;
   viewUrl: string;
@@ -34,6 +34,7 @@ export function registerDesktopHandlers({
   sessions: ReturnType<typeof createGameSessions>;
   updates: ReturnType<typeof createAppUpdates>;
   accessToken: Awaited<ReturnType<typeof createAccessToken>>;
+  shutdownComputer: () => Promise<void>;
   getStartup: () => StartupProgress;
   publish: () => void;
 }) {
@@ -77,6 +78,11 @@ export function registerDesktopHandlers({
     if (typeof file !== 'string' || !state.bios.some(item => item.file === file)) throw new Error('BIOS indisponível.');
     await saveSettings(settings => ({ ...settings, ps2BiosFile: file }));
     publish();
+  });
+  register('quit', () => window.close());
+  register('shutdown-computer', () => {
+    if (sessions.active()) throw new Error('Encerre a sessão atual antes de desligar o computador.');
+    return shutdownComputer();
   });
   register('open-ps3-firmware-page', () => shell.openExternal(ps3FirmwarePage));
   register('add-directory', async id => {

@@ -15,6 +15,7 @@ import { createAccessToken } from '../../infrastructure/updates/access-token';
 import { createPortableUpdates } from '../../infrastructure/updates/portable-updates';
 import { resolveRedirect } from '../../infrastructure/updates/redirect';
 import { createWindowsGameRuntime } from '../../infrastructure/windows/game-runtime';
+import { shutdownComputer } from '../../infrastructure/windows/power';
 import type { Snapshot, StartupProgress } from '../../shared/desktop-api';
 import { registerDesktopHandlers } from './ipc';
 
@@ -136,7 +137,7 @@ async function startApp() {
   app.on('window-all-closed', () => app.quit());
 
   registerDesktopHandlers({
-    window, viewUrl: pathToFileURL(viewPath).href, state, userData, library, sessions, updates, accessToken, getStartup: () => progress, publish,
+    window, viewUrl: pathToFileURL(viewPath).href, state, userData, library, sessions, updates, accessToken, shutdownComputer, getStartup: () => progress, publish,
   });
   const loaded = window.loadFile(viewPath).then(() => startupProgress(75, 'Interface carregada', window));
   await loaded;
