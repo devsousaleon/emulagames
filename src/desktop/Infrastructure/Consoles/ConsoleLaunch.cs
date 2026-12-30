@@ -12,7 +12,7 @@ internal static class ConsoleLaunch
             throw new InvalidOperationException("Este modo de inicialização está disponível apenas no PS2.");
         var emulator = Platforms.Emulator(console);
         BundledEmulator? bundled = null;
-        if (console != Platforms.Ps2 || !settings.Ps2External) emulators?.TryGetValue(console, out bundled);
+        if (!settings.IsExternal(console)) emulators?.TryGetValue(console, out bundled);
         if (console == Platforms.Snes && bundled is null)
             throw new InvalidOperationException("O ares só acompanha o executável portátil do EmulaGames. Abra o jogo por ele.");
         var original = settings.Executable(console) ?? "";
@@ -37,7 +37,9 @@ internal static class ConsoleLaunch
         }
         else if (console == Platforms.Ps3)
         {
-            Rpcs3.SyncGames(data, original, ConsoleCatalog.Scan(settings, Platforms.Ps3));
+            var folder = Rpcs3.Folder(settings, data, bundled is not null);
+            if (bundled is not null) installation = Rpcs3.Prepare(data, folder, gamePath is not null, bundled);
+            Rpcs3.SyncGames(data, folder, ConsoleCatalog.Scan(settings, Platforms.Ps3, folder));
             if (gamePath is not null) arguments = ["--no-gui", gamePath];
         }
         else

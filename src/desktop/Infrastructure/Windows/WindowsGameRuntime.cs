@@ -16,6 +16,7 @@ internal sealed class WindowsGameRuntime(string bridgeExecutable, Func<IntPtr> g
             },
             EnableRaisingEvents = true,
         };
+        foreach (var variable in plan.Installation.Environment) process.StartInfo.EnvironmentVariables[variable.Key] = variable.Value;
         process.Exited += (_, _) => context.Post(_ =>
         {
             var code = process.ExitCode;

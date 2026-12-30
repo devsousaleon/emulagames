@@ -41,7 +41,7 @@ public sealed class DesktopActionsTests : IDisposable
 
     private sealed class Sources(AppState state) : ILibrarySources
     {
-        public Task<Installations> DetectInstallations(Settings settings) => Task.FromResult(new Installations(state.Installed, false));
+        public Task<Installations> DetectInstallations(Settings settings) => Task.FromResult(new Installations(state.Installed, false, ""));
         public Task<IReadOnlyList<BiosOption>> DiscoverBios(string directory) => Task.FromResult(state.Bios);
         public Task<IReadOnlyList<ConsoleGame>> ScanConsoles(Settings settings) => Task.FromResult<IReadOnlyList<ConsoleGame>>([]);
         public Task<IReadOnlyList<PcGame>> ScanPc(Settings settings) => Task.FromResult<IReadOnlyList<PcGame>>([.. state.Games.OfType<PcGame>()]);
@@ -108,7 +108,7 @@ public sealed class DesktopActionsTests : IDisposable
         ];
         var json = JsonSerializer.SerializeToElement(await Invoke("snapshot"), new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
         Assert.Equal(
-            ["settings", "bios", "games", "installed", "bundled", "ps3Firmware", "session", "notice", "version", "update", "updateTokenSaved"],
+            ["settings", "bios", "games", "installed", "bundled", "ps3Firmware", "ps3Folder", "session", "notice", "version", "update", "updateTokenSaved"],
             json.EnumerateObject().Select(member => member.Name));
         Assert.Equal(JsonValueKind.Null, json.GetProperty("session").ValueKind);
         Assert.Equal("ISO", json.GetProperty("games")[0].GetProperty("format").GetString());
@@ -126,6 +126,17 @@ public sealed class DesktopActionsTests : IDisposable
     }
 
     [Fact]
+    public async Task O_codigo_fonte_e_o_da_versao_integrada()
+    {
+        await Invoke("openSourcePage", "ps3");
+        Assert.Empty(desktop.Opened);
+        state.Bundled = new Dictionary<string, string> { [Platforms.Ps2] = "2.8.2", [Platforms.Ps3] = "0.0.44-20806-43cc2751" };
+        await Invoke("openSourcePage", "ps2");
+        await Invoke("openSourcePage", "ps3");
+        Assert.Equal(["https://github.com/PCSX2/pcsx2/tree/v2.8.2", "https://github.com/RPCS3/rpcs3/tree/43cc2751"], desktop.Opened);
+    }
+
+    [Fact]
     public async Task Trocar_a_BIOS_o_emulador_e_as_pastas_preserva_gravacoes_pendentes()
     {
         state.Bios = [new("x.bin", "X")];
@@ -135,8 +146,13 @@ public sealed class DesktopActionsTests : IDisposable
         await InvokeDuringWrite("pickSetting", "ps2Executable");
         Assert.Equal(desktop.Choice, state.Settings.Ps2Executable);
         Assert.True(state.Settings.Ps2External);
-        await InvokeDuringWrite("useBundledPs2");
+        await InvokeDuringWrite("useBundled", "ps2");
         Assert.False(state.Settings.Ps2External);
+        await Invoke("pickSetting", "ps3Executable");
+        Assert.True(state.Settings.Ps3External);
+        await Invoke("useBundled", "ps3");
+        Assert.False(state.Settings.Ps3External);
+        await Assert.ThrowsAsync<ArgumentException>(() => Invoke("useBundled", "snes"));
         desktop.Choice = home["jogos"];
         await InvokeDuringWrite("addDirectory", "ps2");
         await Invoke("addDirectory", "ps2");

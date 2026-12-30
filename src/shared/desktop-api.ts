@@ -1,6 +1,6 @@
 import type { ControllerPort, Controls, ControlsConsole } from '../domain/controls';
 import type { ConsoleId, LibraryGame, PlatformId } from '../domain/games';
-import type { BiosOption, SettingKey, Settings, StartMode } from '../domain/settings';
+import type { BiosOption, ReplaceableConsole, SettingKey, Settings, StartMode } from '../domain/settings';
 import type { DisplayMode, LaunchMode, Session, Viewport, WindowAction } from '../domain/session';
 import type { UpdateStatus } from '../domain/update';
 
@@ -12,6 +12,8 @@ export interface Snapshot {
   /** Version of each emulator that comes with EmulaGames. */
   bundled: Partial<Record<ConsoleId, string>>;
   ps3Firmware: boolean;
+  /** Where RPCS3 keeps the firmware, the saves and the installed games. */
+  ps3Folder: string;
   session: Session | null;
   notice: string;
   version: string;
@@ -23,8 +25,8 @@ export interface DesktopApi {
   snapshot(): Promise<Snapshot>;
   refresh(): Promise<void>;
   pickSetting(key: SettingKey): Promise<void>;
-  useBundledPs2(): Promise<void>;
-  openPcsx2SourcePage(): Promise<void>;
+  useBundled(console: ReplaceableConsole): Promise<void>;
+  openSourcePage(console: ReplaceableConsole): Promise<void>;
   controls(console: ControlsConsole): Promise<Controls>;
   saveControls(console: ControlsConsole, ports: ControllerPort[]): Promise<void>;
   setBios(file: string): Promise<void>;

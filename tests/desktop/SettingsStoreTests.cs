@@ -27,7 +27,7 @@ public sealed class SettingsStoreTests : IDisposable
     {
         var changed = Store.Load().Settings with
         {
-            StartMode = StartModes.Tv, Favorites = [A], PlayStats = new Dictionary<string, PlayRecord> { [A] = new(5, 60) },
+            StartMode = StartModes.Tv, Ps3External = true, Favorites = [A], PlayStats = new Dictionary<string, PlayRecord> { [A] = new(5, 60) },
             PcExecutables = new Dictionary<string, string> { [A] = @"C:\Ação\jogo.exe" },
             GameDisplayModes = new Dictionary<string, string> { [A] = "fit" },
         };

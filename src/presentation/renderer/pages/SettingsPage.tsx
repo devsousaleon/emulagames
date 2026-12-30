@@ -29,7 +29,7 @@ import { useState } from 'react';
 import { controlsConsoles } from '../../../domain/controls';
 import type { ControlsConsole } from '../../../domain/controls';
 import { platformIds, systems } from '../../../domain/games';
-import { startModes } from '../../../domain/settings';
+import { executables, startModes } from '../../../domain/settings';
 import type { SettingKey, StartMode } from '../../../domain/settings';
 import type { UpdateStatus } from '../../../domain/update';
 import type { DesktopApi, Snapshot } from '../../../shared/desktop-api';
@@ -144,10 +144,9 @@ export function SettingsPage({ state, ready, busy, run, desktop, reviewPcGames, 
   state: Snapshot; ready: boolean; busy: boolean; run: Run; desktop?: DesktopApi; reviewPcGames: () => void; openControls: (console: ControlsConsole) => void; appearance: Appearance;
 }) {
   const disabled = !desktop || busy;
-  const bundledPs2 = usesBundled(state, 'ps2');
+  const replaceable = [{ id: 'ps2', key: executables.ps2 }, { id: 'ps3', key: executables.ps3 }] as const;
   const paths: { key: SettingKey; label: string }[] = [
     { key: 'ps2BiosDirectory', label: 'Pasta de BIOS do PS2' },
-    { key: 'ps3Executable', label: 'Executável RPCS3' },
   ];
 
   const health = platformHealth(state);
@@ -222,16 +221,25 @@ export function SettingsPage({ state, ready, busy, run, desktop, reviewPcGames, 
       <Card component="section" aria-labelledby="installation-title" sx={{ p: 2.25 }}>
         <Typography id="installation-title" variant="h2" component="h3">Instalações e BIOS</Typography>
         <List disablePadding sx={{ mb: 2 }}>
-          <ListItem disableGutters divider sx={{ gap: 1.5 }}>
-            <ListItemText primary="PCSX2" secondary={bundledPs2 ? 'Integrado ao EmulaGames · versão ' + state.bundled.ps2 : state.settings.ps2Executable || 'Caminho indisponível'} slotProps={{
+          {replaceable.map(({ id, key }) => {
+            const { emulator } = systems[id];
+            const bundled = usesBundled(state, id);
+            return <ListItem key={id} disableGutters divider sx={{ gap: 1.5 }}>
+              <ListItemText primary={emulator} secondary={bundled ? 'Integrado ao EmulaGames · versão ' + state.bundled[id] : state.settings[key] || 'Caminho indisponível'} slotProps={{
+                primary: { sx: { fontSize: 13, fontWeight: 600 } }, secondary: { sx: { fontSize: 12, overflowWrap: 'anywhere' } },
+              }}/>
+              {bundled && <Button color="inherit" disabled={disabled} aria-label={'Abrir o código-fonte do ' + emulator} onClick={() => run(() => desktop!.openSourcePage(id))}>Código-fonte</Button>}
+              {!bundled && state.bundled[id] && <Button color="inherit" disabled={disabled} aria-label={'Usar o ' + emulator + ' integrado'} onClick={() => run(() => desktop!.useBundled(id))}>Usar o integrado</Button>}
+              <Button variant="outlined" color="inherit" disabled={disabled} aria-label={bundled ? 'Usar outro ' + emulator : 'Alterar executável ' + emulator} onClick={() => run(() => desktop!.pickSetting(key))}>
+                {bundled ? 'Usar outro' : 'Alterar'}
+              </Button>
+            </ListItem>;
+          })}
+          {usesBundled(state, 'ps3') && <ListItem disableGutters divider>
+            <ListItemText primary="Dados do RPCS3" secondary={state.ps3Folder + ' · firmware, saves e jogos instalados. Não apague esta pasta.'} slotProps={{
               primary: { sx: { fontSize: 13, fontWeight: 600 } }, secondary: { sx: { fontSize: 12, overflowWrap: 'anywhere' } },
             }}/>
-            {bundledPs2 && <Button color="inherit" disabled={disabled} aria-label="Abrir o código-fonte do PCSX2" onClick={() => run(() => desktop!.openPcsx2SourcePage())}>Código-fonte</Button>}
-            {!bundledPs2 && state.bundled.ps2 && <Button color="inherit" disabled={disabled} onClick={() => run(() => desktop!.useBundledPs2())}>Usar o integrado</Button>}
-            <Button variant="outlined" color="inherit" disabled={disabled} aria-label={bundledPs2 ? 'Usar outro PCSX2' : 'Alterar executável PCSX2'} onClick={() => run(() => desktop!.pickSetting('ps2Executable'))}>
-              {bundledPs2 ? 'Usar outro' : 'Alterar'}
-            </Button>
-          </ListItem>
+          </ListItem>}
           {state.bundled.snes && <ListItem disableGutters divider>
             <ListItemText primary="ares" secondary={'Integrado ao EmulaGames · versão ' + state.bundled.snes} slotProps={{
               primary: { sx: { fontSize: 13, fontWeight: 600 } }, secondary: { sx: { fontSize: 12 } },
@@ -258,7 +266,7 @@ export function SettingsPage({ state, ready, busy, run, desktop, reviewPcGames, 
         {!state.ps3Firmware && <>
           <Box component="ol" sx={{ display: 'grid', gap: .5, my: 1.25, pl: 2.25, color: 'text.secondary', fontSize: 12 }}>
             <li>No site da PlayStation, abra <strong>Atualizar usando um computador</strong> e clique em <strong>Baixar atualização do PS3</strong>.</li>
-            <li>No RPCS3, abra <strong>File → Install Firmware</strong> e selecione o arquivo PS3UPDAT.PUP.</li>
+            <li>Na página do PS3, clique em <strong>Abrir emulador</strong>. No RPCS3, abra <strong>File → Install Firmware</strong> e selecione o arquivo PS3UPDAT.PUP.</li>
             <li>Volte aqui e clique em <strong>Detectar novamente</strong>.</li>
           </Box>
           <Button variant="outlined" color="inherit" disabled={disabled} onClick={() => run(() => desktop!.openPs3FirmwarePage())}>Baixar firmware</Button>

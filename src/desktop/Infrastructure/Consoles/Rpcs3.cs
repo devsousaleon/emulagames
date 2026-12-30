@@ -1,9 +1,11 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using EmulaGames.Application;
 using EmulaGames.Domain;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
 using YamlDotNet.Serialization;
+using Settings = EmulaGames.Domain.Settings;
 
 namespace EmulaGames.Infrastructure.Consoles;
 
@@ -21,6 +23,51 @@ internal static class Rpcs3
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
+
+    // The bundled program continues with the firmware, the saves and the games of an RPCS3 that the user already has.
+    public static string Folder(Settings settings, string data, bool bundled)
+    {
+        var existing = settings.Ps3Executable.Length > 0 ? Paths.Directory(settings.Ps3Executable) : "";
+        if (!bundled) return existing;
+        var own = Path.Combine(data, "rpcs3");
+        return !Directory.Exists(own) && existing.Length > 0 && Directory.Exists(Path.Combine(existing, "dev_hdd0")) ? existing : own;
+    }
+
+    public static Installation Prepare(string data, string folder, bool playing, BundledEmulator bundled)
+    {
+        const string executable = "rpcs3.exe";
+        var preferences = Path.Combine(folder, "GuiConfigs", "CurrentSettings.ini");
+        // Another version of RPCS3 may have created these files, and an older one may not read them after this.
+        if (!bundled.IsInstalled(data, executable))
+        {
+            var backup = Path.Combine(data, "rpcs3-backup-" + bundled.Version);
+            foreach (var item in new[] { "config", @"dev_hdd0\home" }) Files.SyncFolder(Path.Combine(folder, item), Path.Combine(backup, item));
+            if (File.Exists(preferences))
+            {
+                Directory.CreateDirectory(Path.Combine(backup, "GuiConfigs"));
+                Files.CopyNewer(preferences, Path.Combine(backup, "GuiConfigs", "CurrentSettings.ini"));
+            }
+        }
+        var program = bundled.Install(data, executable);
+        // RPCS3 only looks for these files next to its data.
+        foreach (var file in new[] { @"GuiConfigs\compat_database.dat", @"GuiConfigs\config_database.dat", @"config\input_configs\gamecontrollerdb.txt" })
+        {
+            var (source, target) = (Path.Combine(Paths.Directory(program), file), Path.Combine(folder, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(target));
+            if (File.Exists(source)) Files.CopyNew(source, target);
+        }
+        var ini = Files.ReadOptional(preferences, Files.Utf8) ?? "";
+        // Each version of EmulaGames brings its own RPCS3.
+        var changed = Pcsx2.SetSetting(ini, "Meta", "checkUpdateStart", "false");
+        // EmulaGames closes the session with its own button.
+        changed = Pcsx2.SetSetting(changed, "main_window", "confirmationBoxExitGame", playing ? "false" : "true");
+        if (changed != ini) Files.WriteAtomic(preferences, changed);
+        return new(program, Paths.Directory(program))
+        {
+            // RPCS3 ignores what comes after the last slash.
+            Environment = new Dictionary<string, string> { ["RPCS3_CONFIG_DIR"] = folder + "\\" },
+        };
+    }
 
     private static Dictionary<string, string> ReadMapping(string? contents)
     {
@@ -46,9 +93,8 @@ internal static class Rpcs3
     private static bool IsNull(YamlNode node) =>
         node is YamlScalarNode { Style: ScalarStyle.Plain or ScalarStyle.Any, Value: null or "" or "~" or "null" };
 
-    public static void SyncGames(string data, string executable, IEnumerable<ConsoleGame> games)
+    public static void SyncGames(string data, string installation, IEnumerable<ConsoleGame> games)
     {
-        var installation = Paths.Directory(executable);
         var config = Path.Combine(installation, "config", "games.yml");
         var ownershipFile = Path.Combine(data, "rpcs3-games.json");
         var wanted = new Dictionary<string, string>();

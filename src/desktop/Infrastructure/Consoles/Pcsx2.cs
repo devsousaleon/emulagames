@@ -22,28 +22,6 @@ internal static class Pcsx2
             .Where(path => Paths.IsAbsolute(path) && Directory.Exists(path))];
     }
 
-    private static void CopyNewer(string source, string destination)
-    {
-        var current = new FileInfo(source);
-        var previous = new FileInfo(destination);
-        if (previous.Exists && previous.Length == current.Length &&
-            Math.Abs((previous.LastWriteTimeUtc - current.LastWriteTimeUtc).TotalMilliseconds) < 10) return;
-        File.Copy(source, destination, true);
-        File.SetLastWriteTimeUtc(destination, current.LastWriteTimeUtc);
-    }
-
-    private static void SyncFolder(string source, string destination)
-    {
-        if (!Directory.Exists(source)) return;
-        foreach (var entry in Files.Read(source))
-        {
-            Directory.CreateDirectory(destination);
-            var target = Path.Combine(destination, entry.Name);
-            if (entry.IsDirectory) SyncFolder(entry.Path, target);
-            if (entry.IsFile) CopyNewer(entry.Path, target);
-        }
-    }
-
     internal static string SetSetting(string ini, string section, string key, string value)
     {
         var row = key + " = " + value;
@@ -94,7 +72,7 @@ internal static class Pcsx2
         // Another version of PCSX2 may have created these files, and an older one may not read them after this.
         if (!bundled.IsInstalled(data, executable))
             foreach (var folder in new[] { "memcards", "inis" })
-                SyncFolder(Path.Combine(profile, folder), Path.Combine(data, "pcsx2-backup-" + bundled.Version, folder));
+                Files.SyncFolder(Path.Combine(profile, folder), Path.Combine(data, "pcsx2-backup-" + bundled.Version, folder));
         var program = bundled.Install(data, executable);
         RemoveCopy(profile);
         return new(program, Paths.Directory(program));
@@ -122,10 +100,10 @@ internal static class Pcsx2
         Directory.CreateDirectory(profile);
         // PCSX2 2.3.455 selects its portable data directory from the executable location.
         foreach (var entry in Files.Read(source).Where(entry => entry.IsFile && Regex.IsMatch(entry.Name, @"\.dll\z|^qt\.conf\z", Names)))
-            CopyNewer(entry.Path, Path.Combine(profile, entry.Name));
-        CopyNewer(settings.Ps2Executable, executable);
+            Files.CopyNewer(entry.Path, Path.Combine(profile, entry.Name));
+        Files.CopyNewer(settings.Ps2Executable, executable);
         foreach (var resource in ProgramFolders)
-            SyncFolder(Path.Combine(source, resource), Path.Combine(profile, resource));
+            Files.SyncFolder(Path.Combine(source, resource), Path.Combine(profile, resource));
         File.WriteAllText(Path.Combine(profile, "portable.ini"), "");
         return new(executable, profile);
     }
@@ -144,7 +122,7 @@ internal static class Pcsx2
         foreach (var entry in Files.Read(settings.Ps2BiosDirectory).Where(entry => entry.IsFile))
         {
             var target = Path.Combine(biosFolder, entry.Name);
-            if (images.Contains(entry.Name) || Regex.IsMatch(entry.Name, @"^rom[12]\.bin\z", Names)) CopyNewer(entry.Path, target);
+            if (images.Contains(entry.Name) || Regex.IsMatch(entry.Name, @"^rom[12]\.bin\z", Names)) Files.CopyNewer(entry.Path, target);
             // The console changes these files, so an existing copy keeps what belongs to this profile.
             else if (Regex.IsMatch(entry.Name, @".\.(?:nvm|mec|erom|rom[12])\z", Names) && stems.Contains(Paths.Stem(entry.Name)))
                 Files.CopyNew(entry.Path, target);

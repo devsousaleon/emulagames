@@ -99,7 +99,7 @@ internal static class Program
             ? new PortableUpdates(new(), () => accessToken.Value, profile, request) : null;
         // The portable launcher tells where the bundled emulators are. Other runs may point to a generated executable.
         var package = AbsolutePath("EMULAGAMES_PACKAGE");
-        var emulators = await Task.Run(() => new[] { (Console: Platforms.Ps2, Name: "pcsx2"), (Console: Platforms.Snes, Name: "ares") }
+        var emulators = await Task.Run(() => new[] { (Console: Platforms.Ps2, Name: "pcsx2"), (Console: Platforms.Snes, Name: "ares"), (Console: Platforms.Ps3, Name: "rpcs3") }
             .Select(item => (item.Console, Emulator: BundledEmulator.Find(package, item.Name)))
             .Where(item => item.Emulator is not null).ToDictionary(item => item.Console, item => item.Emulator!));
         var bundled = emulators.ToDictionary(item => item.Key, item => item.Value.Version);
@@ -112,7 +112,7 @@ internal static class Program
 
         DesktopActions? actions = null;
         void Publish() => window.Publish("snapshot", actions!.Snapshot());
-        var library = new GameLibrary(state, value => Task.Run(() => store.Save(value)), new LibrarySources(bundled), Publish);
+        var library = new GameLibrary(state, value => Task.Run(() => store.Save(value)), new LibrarySources(bundled, profile), Publish);
         var runtime = new WindowsGameRuntime(Path.Combine(AppContext.BaseDirectory, "window-bridge.exe"), () => window.Handle, context);
         var sessions = new GameSessions(state, window, runtime, library.SaveSettings, Publish);
         var updates = new AppUpdates(state, updateAdapters, () => sessions.Active, window.Close, Publish);

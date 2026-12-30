@@ -20,8 +20,9 @@ export function demoSnapshot(base: Snapshot): Snapshot {
     ...base,
     games: games.sort((left, right) => left.name.localeCompare(right.name, 'pt-BR')),
     installed: { ps2: true, ps3: true, snes: true },
-    bundled: { ps2: '2.8.2', snes: '148' },
+    bundled: { ps2: '2.8.2', snes: '148', ps3: '0.0.44-20806-43cc2751' },
     ps3Firmware: true,
+    ps3Folder: 'C:\\Emuladores\\RPCS3',
     version: '0.4.0',
     update: { phase: 'ready', version: '0.5.0' },
     settings: {

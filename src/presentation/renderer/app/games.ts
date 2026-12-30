@@ -88,7 +88,7 @@ export function gamesLabel(count: number) {
 }
 
 export function usesBundled(state: Snapshot, id: ConsoleId) {
-  return !!state.bundled[id] && !(id === 'ps2' && state.settings.ps2External);
+  return !!state.bundled[id] && !(id === 'ps2' && state.settings.ps2External) && !(id === 'ps3' && state.settings.ps3External);
 }
 
 export type Fix =

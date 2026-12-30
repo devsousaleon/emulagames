@@ -158,9 +158,8 @@ public sealed class EmulatorTests : IDisposable
     {
         const string original = "BLES00001: C:/meu/jogo/\nBLES00002: \"D:/outro #1/\"\n";
         var config = folder.Write(@"rpcs3\config\games.yml", original);
-        var executable = folder["rpcs3", "rpcs3.exe"];
         Directory.CreateDirectory(folder["dados"]);
-        void Sync(params ConsoleGame[] games) => Rpcs3.SyncGames(folder["dados"], executable, games);
+        void Sync(params ConsoleGame[] games) => Rpcs3.SyncGames(folder["dados"], folder["rpcs3"], games);
 
         Sync(Ps3Game("BLES00001", @"E:\novo\a: b #2.iso"), Ps3Game("BLES00003", @"E:\c.iso"));
         var changed = File.ReadAllText(config);
@@ -181,8 +180,48 @@ public sealed class EmulatorTests : IDisposable
     public void Lista_invalida_do_RPCS3_nao_e_sobrescrita(string contents)
     {
         var config = folder.Write(@"rpcs3\config\games.yml", contents);
-        Assert.Throws<InvalidDataException>(() => Rpcs3.SyncGames(folder.Path, folder["rpcs3", "rpcs3.exe"], [Ps3Game("BLES00003", @"E:\c.iso")]));
+        Assert.Throws<InvalidDataException>(() => Rpcs3.SyncGames(folder.Path, folder["rpcs3"], [Ps3Game("BLES00003", @"E:\c.iso")]));
         Assert.Equal(contents, File.ReadAllText(config));
+    }
+
+    [Fact]
+    public void O_RPCS3_integrado_continua_com_os_dados_da_instalacao_existente()
+    {
+        var game = folder.Write("jogo.iso");
+        folder.Write(@"antigo\dev_hdd0\home\00000001\savedata\S\DATA", "save");
+        folder.Write(@"antigo\config\config.yml", "original");
+        folder.Write(@"antigo\GuiConfigs\CurrentSettings.ini", "[Meta]\r\ncurrentStylesheet=Escuro\r\n");
+        folder.Write(@"antigo\GuiConfigs\config_database.dat", "do usuário");
+        var settings = new Settings { Ps3Executable = folder["antigo", "rpcs3.exe"] };
+        var emulators = new Dictionary<string, BundledEmulator>
+        {
+            [Platforms.Ps3] = Bundled("0.0.44-1-abc", "rpcs3.exe", @"GuiConfigs\config_database.dat", @"config\input_configs\gamecontrollerdb.txt"),
+        };
+        LaunchPlan Plan(Settings chosen) => ConsoleLaunch.Plan(chosen, folder["dados"], Platforms.Ps3, LaunchModes.Game, game, emulators: emulators);
+
+        var plan = Plan(settings);
+        Assert.Equal(folder["dados", "emulators", "pcsx2-0.0.44-1-abc", "rpcs3.exe"], plan.Installation.Executable);
+        Assert.Equal(folder["antigo"] + "\\", plan.Installation.Environment["RPCS3_CONFIG_DIR"]);
+        Assert.Equal(["--no-gui", game], plan.Arguments);
+        foreach (var file in new[] { @"dev_hdd0\home\00000001\savedata\S\DATA", @"config\config.yml", @"GuiConfigs\CurrentSettings.ini" })
+            Assert.True(File.Exists(Path.Combine(folder["dados", "rpcs3-backup-0.0.44-1-abc"], file)));
+        var preferences = File.ReadAllText(folder["antigo", "GuiConfigs", "CurrentSettings.ini"]);
+        Assert.Contains("currentStylesheet=Escuro", preferences);
+        Assert.Contains("checkUpdateStart = false", preferences);
+        Assert.Contains("[main_window]\r\nconfirmationBoxExitGame = false", preferences);
+        Assert.Equal("do usuário", File.ReadAllText(folder["antigo", "GuiConfigs", "config_database.dat"]));
+        Assert.True(File.Exists(folder["antigo", "config", "input_configs", "gamecontrollerdb.txt"]));
+        Assert.False(Directory.Exists(folder["dados", "rpcs3"]));
+
+        // Without an earlier installation, the data stays in the profile of EmulaGames.
+        Assert.Equal(folder["dados", "rpcs3"] + "\\", Plan(new Settings { Ps3Executable = folder["nada", "rpcs3.exe"] }).Installation.Environment["RPCS3_CONFIG_DIR"]);
+        // That folder is never abandoned for another one that appears later.
+        Assert.Equal(folder["dados", "rpcs3"], Rpcs3.Folder(settings, folder["dados"], true));
+
+        var external = settings with { Ps3External = true, Ps3Executable = folder.Write(@"antigo\rpcs3.exe") };
+        plan = Plan(external);
+        Assert.Equal(external.Ps3Executable, plan.Installation.Executable);
+        Assert.Empty(plan.Installation.Environment);
     }
 
     [Fact]

@@ -19,6 +19,7 @@ internal sealed record Settings
     public string Ps2BiosDirectory { get; init; } = "";
     public string Ps2BiosFile { get; init; } = "";
     public string Ps3Executable { get; init; } = "";
+    public bool Ps3External { get; init; }
     public IReadOnlyDictionary<string, IReadOnlyList<string>> GameDirectories { get; init; } =
         Platforms.All.ToDictionary(id => id, _ => (IReadOnlyList<string>)[]);
     public IReadOnlyDictionary<string, string> PcExecutables { get; init; } = new Dictionary<string, string>();
@@ -36,8 +37,16 @@ internal sealed record Settings
     };
 
     // The second argument has the version of each emulator that comes with EmulaGames.
-    public bool UsesBundled(string console, IReadOnlyDictionary<string, string> bundled) =>
-        (console == Platforms.Snes || console == Platforms.Ps2 && !Ps2External) && bundled.ContainsKey(console);
+    public bool UsesBundled(string console, IReadOnlyDictionary<string, string> bundled) => !IsExternal(console) && bundled.ContainsKey(console);
+
+    public bool IsExternal(string console) => console == Platforms.Ps2 && Ps2External || console == Platforms.Ps3 && Ps3External;
+
+    public Settings WithBundled(string console) => console switch
+    {
+        Platforms.Ps2 => this with { Ps2External = false },
+        Platforms.Ps3 => this with { Ps3External = false },
+        _ => throw new ArgumentException("Console inválido."),
+    };
 
     public Settings WithDirectories(string platform, IReadOnlyList<string> directories)
     {

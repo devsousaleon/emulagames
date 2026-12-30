@@ -25,7 +25,7 @@ internal sealed class DesktopActions
 {
     private const string SnesRomSuggestion = @"C:\Games\Super Nintendo\Roms", PcGameSuggestion = @"C:\Games";
     private const string Ps3FirmwarePage = "https://www.playstation.com/pt-br/support/hardware/ps3/system-software/";
-    private const string Pcsx2SourcePage = "https://github.com/PCSX2/pcsx2/tree/v";
+    private const string Pcsx2SourcePage = "https://github.com/PCSX2/pcsx2/tree/v", Rpcs3SourcePage = "https://github.com/RPCS3/rpcs3/tree/";
     private const string UpdateTokenPage = "https://github.com/settings/personal-access-tokens/new";
     private const string MissingGame = "O jogo não consta na biblioteca atual.";
 
@@ -55,8 +55,8 @@ internal sealed class DesktopActions
         actions["startup"] = _ => Task.FromResult<object?>(getStartup());
         On("refresh", _ => library.Refresh());
         On("pickSetting", args => PickSetting(Text(args, 0)));
-        On("useBundledPs2", _ => UseBundledPs2());
-        On("openPcsx2SourcePage", _ => { if (state.Bundled.TryGetValue(Platforms.Ps2, out var version)) shell.OpenPage(Pcsx2SourcePage + version); });
+        On("useBundled", args => UseBundled(Text(args, 0)));
+        On("openSourcePage", args => OpenSourcePage(Text(args, 0)));
         On("setBios", args => SetBios(Text(args, 0)));
         actions["controls"] = async args =>
         {
@@ -65,7 +65,7 @@ internal sealed class DesktopActions
             return await Task.Run(() => console switch
             {
                 Platforms.Ps2 => Pcsx2Controls.Load(userData),
-                Platforms.Ps3 => Rpcs3Controls.Load(settings.Ps3Executable),
+                Platforms.Ps3 => Rpcs3Controls.Load(Ps3Folder(settings)),
                 _ => AresControls.Load(userData),
             });
         };
@@ -125,7 +125,7 @@ internal sealed class DesktopActions
         state.Settings, state.Bios,
         // The serializer only writes the fields of each kind of game when the items are plain objects.
         Games = state.Games.Cast<object>(),
-        state.Installed, state.Bundled, state.Ps3Firmware, state.Session, state.Notice, state.Version, state.Update,
+        state.Installed, state.Bundled, state.Ps3Firmware, state.Ps3Folder, state.Session, state.Notice, state.Version, state.Update,
         UpdateTokenSaved = accessToken.Value is not null,
     };
 
@@ -145,7 +145,7 @@ internal sealed class DesktopActions
         (string? Path, Func<Settings, string, Settings> Change) field = key switch
         {
             "ps2Executable" => (settings.Ps2Executable, (current, path) => current with { Ps2Executable = path, Ps2External = true }),
-            "ps3Executable" => (settings.Ps3Executable, (current, path) => current with { Ps3Executable = path }),
+            "ps3Executable" => (settings.Ps3Executable, (current, path) => current with { Ps3Executable = path, Ps3External = true }),
             "ps2BiosDirectory" => (settings.Ps2BiosDirectory, (current, path) => current with { Ps2BiosDirectory = path }),
             _ => throw new ArgumentException("Configuração inválida."),
         };
@@ -157,10 +157,25 @@ internal sealed class DesktopActions
         await library.Refresh();
     }
 
-    private async Task UseBundledPs2()
+    private async Task UseBundled(string? console)
     {
-        await library.SaveSettings(settings => settings with { Ps2External = false });
+        await library.SaveSettings(settings => settings.WithBundled(console ?? ""));
         await library.Refresh();
+    }
+
+    // The licenses of these emulators ask for a link to the source code of the exact version.
+    private void OpenSourcePage(string? console)
+    {
+        if (console is null || !state.Bundled.TryGetValue(console, out var version)) return;
+        if (console == Platforms.Ps2) shell.OpenPage(Pcsx2SourcePage + version);
+        if (console == Platforms.Ps3) shell.OpenPage(Rpcs3SourcePage + version.Split('-').Last());
+    }
+
+    private string Ps3Folder(Settings settings)
+    {
+        var bundled = settings.UsesBundled(Platforms.Ps3, state.Bundled);
+        if (!bundled && !File.Exists(settings.Ps3Executable)) throw new InvalidOperationException("Selecione o executável do RPCS3 em Configurações.");
+        return Rpcs3.Folder(settings, userData, bundled);
     }
 
     private async Task SetBios(string? file)
@@ -183,7 +198,7 @@ internal sealed class DesktopActions
         return Task.Run(() =>
         {
             if (console == Platforms.Ps2) Pcsx2Controls.Save(userData, ports);
-            else if (console == Platforms.Ps3) Rpcs3Controls.Save(settings.Ps3Executable, ports);
+            else if (console == Platforms.Ps3) Rpcs3Controls.Save(Ps3Folder(settings), ports);
             else AresControls.Save(userData, ports);
         });
     }

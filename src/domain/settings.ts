@@ -21,6 +21,7 @@ export interface Settings {
   ps2BiosDirectory: string;
   ps2BiosFile: string;
   ps3Executable: string;
+  ps3External: boolean;
   gameDirectories: Record<PlatformId, string[]>;
   pcExecutables: Record<string, string>;
   gameDisplayModes: Record<string, DisplayMode>;
@@ -29,4 +30,6 @@ export interface Settings {
 }
 
 export const executables = { ps2: 'ps2Executable', ps3: 'ps3Executable' } as const;
-export type SettingKey = typeof executables[keyof typeof executables] | 'ps2BiosDirectory';
+/** Consoles in which another installation may replace the emulator that comes with EmulaGames. */
+export type ReplaceableConsole = keyof typeof executables;
+export type SettingKey = typeof executables[ReplaceableConsole] | 'ps2BiosDirectory';

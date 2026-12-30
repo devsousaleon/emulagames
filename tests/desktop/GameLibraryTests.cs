@@ -12,7 +12,7 @@ public class GameLibraryTests
         public List<(Settings Settings, TaskCompletionSource<bool> Finish)> Scans { get; } = [];
 
         public Task<Installations> DetectInstallations(Settings settings) =>
-            Task.FromResult(new Installations(Platforms.Consoles.ToDictionary(id => id, _ => true), true));
+            Task.FromResult(new Installations(Platforms.Consoles.ToDictionary(id => id, _ => true), true, ""));
         public Task<IReadOnlyList<BiosOption>> DiscoverBios(string directory) =>
             Task.FromResult<IReadOnlyList<BiosOption>>([new("bios.bin", "BIOS")]);
         public Task<IReadOnlyList<PcGame>> ScanPc(Settings settings) => Task.FromResult<IReadOnlyList<PcGame>>([]);

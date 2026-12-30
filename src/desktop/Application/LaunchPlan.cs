@@ -1,6 +1,10 @@
 namespace EmulaGames.Application;
 
-internal sealed record Installation(string Executable, string WorkingDirectory);
+internal sealed record Installation(string Executable, string WorkingDirectory)
+{
+    // Added to the variables that the emulator receives from EmulaGames.
+    public IReadOnlyDictionary<string, string> Environment { get; init; } = new Dictionary<string, string>();
+}
 
 internal sealed record LaunchPlan
 {

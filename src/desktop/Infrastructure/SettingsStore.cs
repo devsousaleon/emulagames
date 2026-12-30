@@ -65,15 +65,17 @@ internal sealed class SettingsStore(string settingsFile, string home, string doc
     private static Settings Restore(Settings defaults, JsonElement saved)
     {
         string AbsolutePath(string key, string fallback) => Text(saved, key) is { } path && Paths.IsAbsolute(path) ? path : fallback;
+        bool Flag(string key) => saved.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.True;
 
         var settings = defaults with
         {
             StartMode = Text(saved, "startMode") is { } mode && StartModes.All.Contains(mode) ? mode : defaults.StartMode,
             Ps2Executable = AbsolutePath("ps2Executable", defaults.Ps2Executable),
-            Ps2External = saved.TryGetProperty("ps2External", out var external) && external.ValueKind == JsonValueKind.True,
+            Ps2External = Flag("ps2External"),
             Ps2BiosDirectory = AbsolutePath("ps2BiosDirectory", defaults.Ps2BiosDirectory),
             Ps2BiosFile = Text(saved, "ps2BiosFile") is { } bios && bios.IndexOfAny(['\\', '/', ':']) < 0 ? bios : defaults.Ps2BiosFile,
             Ps3Executable = AbsolutePath("ps3Executable", defaults.Ps3Executable),
+            Ps3External = Flag("ps3External"),
             PcExecutables = Members(saved, "pcExecutables")
                 .Where(entry => entry.Value.ValueKind == JsonValueKind.String && Paths.IsAbsolute(entry.Value.GetString()!)
                     && PcCatalog.IsWindowsExecutable(entry.Value.GetString()!))

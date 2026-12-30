@@ -46,6 +46,14 @@ test('o PCSX2 integrado dispensa o executável e cede lugar ao que o usuário es
   assert.equal(checks(state, 'ps3')[0]?.status, 'error');
 });
 
+test('o RPCS3 integrado também cede lugar ao que o usuário escolher', () => {
+  const state = makeState();
+  state.bundled = { ps3: '0.0.44-1-abc' };
+  assert.deepEqual(checks(state, 'ps3')[0], { status: 'ok', label: 'Emulador integrado', detail: 'RPCS3 0.0.44-1-abc' });
+  state.settings.ps3External = true;
+  assert.equal(checks(state, 'ps3')[0]?.status, 'error');
+});
+
 test('o ares só existe dentro do executável portátil', () => {
   const state = makeState();
   assert.equal(checks(state, 'snes')[0]?.status, 'error');

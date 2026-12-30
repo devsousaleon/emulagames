@@ -52,6 +52,7 @@ internal sealed class GameLibrary(AppState state, Func<Settings, Task> store, IL
             state.Bios = options;
             state.Installed = (await installations).Installed;
             state.Ps3Firmware = (await installations).Ps3Firmware;
+            state.Ps3Folder = (await installations).Ps3Folder;
             state.Games = [.. (await consoles).Concat<LibraryGame>(await pc).OrderBy(game => game.Name, NameOrder.Default)];
             publish();
             return;
@@ -60,6 +61,6 @@ internal sealed class GameLibrary(AppState state, Func<Settings, Task> store, IL
 
     private static bool SameInputs(Settings left, Settings right) =>
         left.Ps2Executable == right.Ps2Executable && left.Ps2External == right.Ps2External && left.Ps2BiosDirectory == right.Ps2BiosDirectory &&
-        left.Ps3Executable == right.Ps3Executable &&
+        left.Ps3Executable == right.Ps3Executable && left.Ps3External == right.Ps3External &&
         ReferenceEquals(left.GameDirectories, right.GameDirectories) && ReferenceEquals(left.PcExecutables, right.PcExecutables);
 }

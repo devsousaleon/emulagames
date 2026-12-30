@@ -52,10 +52,9 @@ internal static class Rpcs3Controls
     private static readonly ControllerPort DefaultKeyboard = new(true, true,
         Layout.ToDictionary(item => item.Button, item => (IReadOnlyList<string>)["Keyboard/" + item.Key]), Keyboard);
 
-    private static string ConfigFile(string executable)
+    private static string ConfigFile(string installation)
     {
-        if (!File.Exists(executable)) throw new InvalidOperationException("Selecione o executável do RPCS3 em Configurações.");
-        var folder = Path.Combine(Paths.Directory(executable), "config", "input_configs");
+        var folder = Path.Combine(installation, "config", "input_configs");
         var active = Root(Files.ReadOptional(Path.Combine(folder, "active_input_configurations.yml"), Files.Utf8));
         var name = Map(active, "Active Configurations") is { } map ? Text(map, "global") : "";
         var file = Path.Combine(folder, "global", (name.Length > 0 && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 ? name : "Default") + ".yml");
@@ -153,17 +152,17 @@ internal static class Rpcs3Controls
         Bindings = port.Bindings.ToDictionary(entry => entry.Key, entry => (IReadOnlyList<string>)[.. entry.Value.Select(input => input.Replace("SDL-0/", "SDL-" + pad + "/"))]),
     };
 
-    public static Controls Load(string executable)
+    public static Controls Load(string installation)
     {
-        var root = Root(Files.ReadOptional(ConfigFile(executable), Files.Utf8));
+        var root = Root(Files.ReadOptional(ConfigFile(installation), Files.Utf8));
         return new([.. Enumerable.Range(0, PortCount).Select(port => Read(root, port))], [DefaultPad, DefaultKeyboard]);
     }
 
-    public static void Save(string executable, IReadOnlyList<ControllerPort> ports)
+    public static void Save(string installation, IReadOnlyList<ControllerPort> ports)
     {
         if (ports.Count != PortCount || !ports.All(ControlsInput.IsValid) || ports.Any(port => port.Bindings.Keys.Any(button => !Layout.Any(item => item.Button == button))))
             throw new ArgumentException("Configuração de controles inválida.");
-        var file = ConfigFile(executable);
+        var file = ConfigFile(installation);
         var original = Files.ReadOptional(file, Files.Utf8);
         var root = Root(original);
         for (var port = 0; port < PortCount; port++) Write(root, port, ports[port]);

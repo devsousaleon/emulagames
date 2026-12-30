@@ -6,13 +6,14 @@ export type Run = (action: () => Promise<void>) => void;
 
 const empty: Snapshot = {
   settings: {
-    startMode: 'desktop', ps2Executable: '', ps2External: false, ps2BiosDirectory: '', ps2BiosFile: '', ps3Executable: '',
+    startMode: 'desktop', ps2Executable: '', ps2External: false, ps2BiosDirectory: '', ps2BiosFile: '', ps3Executable: '', ps3External: false,
     gameDirectories: { ps2: [], ps3: [], snes: [], pc: [] }, pcExecutables: {}, gameDisplayModes: {}, favorites: [], playStats: {},
   },
   bios: [],
   games: [],
   installed: { ps2: false, ps3: false, snes: false }, bundled: {},
   ps3Firmware: false,
+  ps3Folder: '',
   session: null,
   notice: '',
   version: '',

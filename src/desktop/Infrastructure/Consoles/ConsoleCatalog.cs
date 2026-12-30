@@ -12,28 +12,31 @@ internal static class ConsoleCatalog
         [Platforms.Snes] = ["sfc", "smc", "fig", "swc", "zip"],
     };
 
-    public static IReadOnlyList<string> GameDirectories(Settings settings, string console)
+    public static IReadOnlyList<string> GameDirectories(Settings settings, string console, string ps3Folder = "")
     {
         var configured = settings.GameDirectories[console];
         if (console == Platforms.Snes) return configured;
-        var directory = Paths.Directory(settings.Executable(console)!);
         if (console == Platforms.Ps2)
+        {
+            var directory = Paths.Directory(settings.Ps2Executable);
             return configured.Count > 0 ? configured : [Path.Combine(directory, "games"), Path.Combine(Paths.Directory(directory), "jogos")];
-        var installed = InstalledPs3Games(settings);
+        }
+        var installed = InstalledPs3Games(ps3Folder);
         return configured.Count > 0 ? [.. configured, installed]
-            : [Path.Combine(directory, "jogos"), Path.Combine(directory, "games"), installed];
+            : [Path.Combine(ps3Folder, "jogos"), Path.Combine(ps3Folder, "games"), installed];
     }
 
-    private static string InstalledPs3Games(Settings settings) =>
-        Path.Combine(Paths.Directory(settings.Ps3Executable), "dev_hdd0", "game");
+    private static string InstalledPs3Games(string ps3Folder) => Path.Combine(ps3Folder, "dev_hdd0", "game");
 
-    public static IReadOnlyList<ConsoleGame> Scan(Settings settings, string console)
+    // The second folder is where RPCS3 keeps its data, and only the PS3 needs it.
+    public static IReadOnlyList<ConsoleGame> Scan(Settings settings, string console, string? ps3Data = null)
     {
+        var ps3Folder = ps3Data ?? Paths.Directory(settings.Ps3Executable);
         var games = new Dictionary<string, ConsoleGame>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var installed = Paths.Resolve(InstalledPs3Games(settings)) + "\\";
+        var installed = Paths.Resolve(InstalledPs3Games(ps3Folder)) + "\\";
 
-        foreach (var root in GameDirectories(settings, console)) Visit(root);
+        foreach (var root in GameDirectories(settings, console, ps3Folder)) Visit(root);
         return [.. games.Values.OrderBy(game => game.Name, NameOrder.Default)];
 
         void Add(string path, string format, string? title = null, NativeEntry? nativeEntry = null)

@@ -59,6 +59,28 @@ internal static class Files
         if (!File.Exists(destination)) File.Copy(source, destination, false);
     }
 
+    public static void CopyNewer(string source, string destination)
+    {
+        var current = new FileInfo(source);
+        var previous = new FileInfo(destination);
+        if (previous.Exists && previous.Length == current.Length &&
+            Math.Abs((previous.LastWriteTimeUtc - current.LastWriteTimeUtc).TotalMilliseconds) < 10) return;
+        File.Copy(source, destination, true);
+        File.SetLastWriteTimeUtc(destination, current.LastWriteTimeUtc);
+    }
+
+    public static void SyncFolder(string source, string destination)
+    {
+        if (!Directory.Exists(source)) return;
+        foreach (var entry in Read(source))
+        {
+            Directory.CreateDirectory(destination);
+            var target = Path.Combine(destination, entry.Name);
+            if (entry.IsDirectory) SyncFolder(entry.Path, target);
+            if (entry.IsFile) CopyNewer(entry.Path, target);
+        }
+    }
+
     public static string RealPath(string path)
     {
         const uint backupSemantics = 0x02000000;

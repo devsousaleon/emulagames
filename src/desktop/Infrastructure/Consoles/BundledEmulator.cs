@@ -20,7 +20,7 @@ internal sealed class BundledEmulator(string name, string version, Func<Stream> 
             var assembly = Assembly.ReflectionOnlyLoadFrom(package);
             foreach (var resource in assembly.GetManifestResourceNames())
             {
-                var match = Regex.Match(resource, "^" + Regex.Escape(name) + @"-([0-9.]+)\.pack\z");
+                var match = Regex.Match(resource, "^" + Regex.Escape(name) + @"-([0-9a-f.-]+)\.pack\z");
                 if (match.Success) return new(name, match.Groups[1].Value, () => assembly.GetManifestResourceStream(resource));
             }
         }
