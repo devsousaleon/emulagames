@@ -26,6 +26,7 @@ internal sealed record GeneralChoices
     // Only PS2 and PS3 have these.
     public int? Resolution { get; init; }
     public int? TextureFilter { get; init; }
+    public bool? Sharpen { get; init; }
     public bool? ShowFps { get; init; }
 
     // Discards only the values that no emulator accepts.
@@ -111,7 +112,7 @@ internal sealed record Settings
         {
             Volume = own.Volume ?? General.Volume, Muted = own.Muted ?? General.Muted, Stretch = own.Stretch ?? General.Stretch, Vsync = own.Vsync ?? General.Vsync,
             PauseUnfocused = own.PauseUnfocused ?? General.PauseUnfocused,
-            Resolution = own.Resolution ?? General.Resolution, ShowFps = own.ShowFps ?? General.ShowFps,
+            Resolution = own.Resolution ?? General.Resolution, ShowFps = own.ShowFps ?? General.ShowFps, Sharpen = own.Sharpen ?? General.Sharpen,
             // RPCS3 forces the filter on textures that do not accept it, and some games get wrong colors. It needs its own choice.
             TextureFilter = own.TextureFilter ?? (console == Platforms.Ps3 ? null : General.TextureFilter),
         };

@@ -42,6 +42,12 @@ internal static class GeneralOptions
             if (choices.Resolution is { } resolution) wanted["EmuCore/GS/upscale_multiplier"] = (resolution / 100.0).ToString(CultureInfo.InvariantCulture);
             if (choices.TextureFilter is { } filter) wanted["EmuCore/GS/MaxAnisotropy"] = filter.ToString(CultureInfo.InvariantCulture);
             if (choices.ShowFps is { } fps) wanted["EmuCore/GS/OsdShowFPS"] = fps ? "true" : "false";
+            if (choices.Sharpen is { } sharpen)
+            {
+                // 1 only sharpens, without changing the size chosen for the image.
+                wanted["EmuCore/GS/CASMode"] = sharpen ? "1" : "0";
+                if (sharpen) wanted["EmuCore/GS/CASSharpness"] = "50";
+            }
         }
         else if (console == Platforms.Ps3)
         {
@@ -50,6 +56,12 @@ internal static class GeneralOptions
             if (choices.ShowFps is { } fps) wanted["Video/Performance Overlay/Enabled"] = fps ? "true" : "false";
             // The other levels also show the use of the processor and of the video card.
             if (choices.ShowFps == true) wanted["Video/Performance Overlay/Detail level"] = "Minimal";
+            if (choices.Sharpen is { } sharpen)
+            {
+                // RPCS3 only sharpens while it enlarges the image to the size of the window.
+                wanted["Video/Output Scaling Mode"] = sharpen ? "FidelityFX Super Resolution" : "Bilinear";
+                if (sharpen) wanted["Video/FidelityFX CAS Sharpening Intensity"] = "50";
+            }
         }
         return wanted;
     }

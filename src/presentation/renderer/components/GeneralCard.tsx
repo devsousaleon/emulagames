@@ -1,8 +1,8 @@
-import { Box, Card, MenuItem, TextField, Typography } from '@mui/material';
+import { Box, Button, Card, MenuItem, TextField, Typography } from '@mui/material';
 import type { DesktopApi } from '../../../shared/desktop-api';
 import { consoleIds } from '../../../domain/games';
 import type { ConsoleId } from '../../../domain/games';
-import { noChoices } from '../../../domain/settings';
+import { noChoices, recommendedQuality } from '../../../domain/settings';
 import type { GeneralChoices, Settings } from '../../../domain/settings';
 import { platformNames } from '../app/games';
 import type { Run } from '../integration/useDesktopState';
@@ -20,6 +20,7 @@ const rows: { key: keyof GeneralChoices; label: string; detail: string; options:
     options: [100, 150, 200, 300, 400].map(value => ({ value, label: value === 100 ? 'Original' : (value / 100).toLocaleString('pt-BR') + '× a original' })) },
   { key: 'textureFilter', label: 'Filtro de texturas', detail: 'Melhora o chão e as paredes vistos de lado. No PS3, causa defeitos em alguns jogos e precisa ser escolhido na coluna dele.', except: 'snes', separate: 'ps3',
     options: [0, 2, 4, 8, 16].map(value => ({ value, label: value ? value + '×' : 'Original' })) },
+  { key: 'sharpen', label: 'Realce de nitidez', detail: 'Deixa os contornos mais definidos. No PS3, age ao ampliar a imagem.', except: 'snes', options: [{ value: true, label: 'Ligado' }, { value: false, label: 'Desligado' }] },
   { key: 'showFps', label: 'Mostrar FPS', detail: 'Quadros por segundo no canto da tela.', except: 'snes', options: [{ value: true, label: 'Sim' }, { value: false, label: 'Não' }] },
 ];
 
@@ -28,11 +29,23 @@ export function GeneralCard({ settings, disabled, run, desktop }: { settings: Se
     { id: null, name: 'Todos', inherit: 'Padrão do emulador' },
     ...consoleIds.map(id => ({ id, name: platformNames[id], inherit: 'Igual a Todos' })),
   ];
+  // The window may be on a screen with a different scale.
+  const screenHeight = Math.round(window.screen.height * window.devicePixelRatio);
+  const recommended = (['ps2', 'ps3'] as const).map(id => ({ id, quality: recommendedQuality(id, screenHeight), current: settings.consoleGeneral[id] ?? noChoices }));
+  const applied = recommended.every(({ quality, current }) => Object.entries(quality).every(([key, value]) => current[key as keyof GeneralChoices] === value));
   return <Card component="section" aria-labelledby="general-title" sx={{ mb: 2, px: 3, py: 2.5 }}>
     <Typography id="general-title" variant="h2">Som, imagem e pausa</Typography>
     <Typography variant="body2" sx={{ color: 'text.secondary' }}>
       Escolha uma vez para todos os consoles ou mude só em um. Vale a partir da próxima abertura de um jogo.
     </Typography>
+    <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5, mt: 1.5 }}>
+      <Button variant="outlined" size="small" disabled={disabled || applied} onClick={() => run(async () => {
+        for (const { id, quality, current } of recommended) await desktop!.setGeneral(id, { ...current, ...quality });
+      })}>{applied ? 'Qualidade recomendada em uso' : 'Usar qualidade recomendada'}</Button>
+      <Typography variant="caption" sx={{ flex: 1, minWidth: 260, color: 'text.secondary' }}>
+        Ajusta a imagem do PS2 e do PS3 para a sua tela. Se um jogo ficar lento, diminua a resolução interna.
+      </Typography>
+    </Box>
     <Box sx={{ overflowX: 'auto', mt: 1.5 }}>
       <Box component="table" sx={{ width: '100%', minWidth: 780, borderCollapse: 'collapse', '& th, & td': { py: 1, pr: 1.25, textAlign: 'left', borderTop: 1, borderColor: 'divider' }, '& thead th, & thead td': { border: 0, fontSize: 12 } }}>
         <thead><tr><td/>{columns.map(({ name }) => <th key={name} scope="col">{name}</th>)}</tr></thead>

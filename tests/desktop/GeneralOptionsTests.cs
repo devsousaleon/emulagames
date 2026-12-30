@@ -60,7 +60,13 @@ public sealed class GeneralOptionsTests : IDisposable
             ["Video/Performance Overlay/Enabled"] = "true", ["Video/Performance Overlay/Detail level"] = "Minimal",
         }, GeneralOptions.Wanted(Platforms.Ps3, choices));
         Assert.Equal(new() { ["Video/Performance Overlay/Enabled"] = "false" }, GeneralOptions.Wanted(Platforms.Ps3, new() { ShowFps = false }));
-        Assert.Empty(GeneralOptions.Wanted(Platforms.Snes, choices));
+        Assert.Empty(GeneralOptions.Wanted(Platforms.Snes, choices with { Sharpen = true }));
+        Assert.Equal(new() { ["EmuCore/GS/CASMode"] = "1", ["EmuCore/GS/CASSharpness"] = "50" }, GeneralOptions.Wanted(Platforms.Ps2, new() { Sharpen = true }));
+        Assert.Equal(new() { ["EmuCore/GS/CASMode"] = "0" }, GeneralOptions.Wanted(Platforms.Ps2, new() { Sharpen = false }));
+        Assert.Equal(new() { ["Video/Output Scaling Mode"] = "FidelityFX Super Resolution", ["Video/FidelityFX CAS Sharpening Intensity"] = "50" },
+            GeneralOptions.Wanted(Platforms.Ps3, new() { Sharpen = true }));
+        Assert.Equal(new() { ["Video/Output Scaling Mode"] = "Bilinear" }, GeneralOptions.Wanted(Platforms.Ps3, new() { Sharpen = false }));
+        Assert.True(new Settings().WithGeneral(null, new() { Sharpen = true }).Choices(Platforms.Ps3).Sharpen);
     }
 
     [Fact]

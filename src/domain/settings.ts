@@ -25,9 +25,18 @@ export interface GeneralChoices {
   resolution: number | null;
   textureFilter: number | null;
   showFps: boolean | null;
+  sharpen: boolean | null;
 }
 
-export const noChoices: GeneralChoices = { volume: null, muted: null, stretch: null, vsync: null, pauseUnfocused: null, resolution: null, textureFilter: null, showFps: null };
+export const noChoices: GeneralChoices = { volume: null, muted: null, stretch: null, vsync: null, pauseUnfocused: null, resolution: null, textureFilter: null, showFps: null, sharpen: null };
+
+/** The smallest resolution that fills the height of the screen, among the ones that a common video card supports. PS2 games draw 448 lines, and PS3 ones, 720. */
+export function recommendedQuality(console: 'ps2' | 'ps3', screenHeight: number): Partial<GeneralChoices> {
+  const [lines, options] = console === 'ps2' ? [448, [200, 300, 400]] : [720, [100, 150, 200]];
+  const resolution = options.find(value => lines * value / 100 >= screenHeight) ?? options.at(-1)!;
+  // The texture filter causes defects in some PS3 games.
+  return { resolution, sharpen: true, ...(console === 'ps2' && { textureFilter: 16 }) };
+}
 
 export const hotkeyActions = ['saveState', 'loadState', 'pause', 'restart', 'screenshot', 'mute', 'volumeDown', 'volumeUp'] as const;
 export type HotkeyAction = typeof hotkeyActions[number];

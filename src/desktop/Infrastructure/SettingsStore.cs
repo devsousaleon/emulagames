@@ -120,7 +120,7 @@ internal sealed class SettingsStore(string settingsFile, string home, string doc
         return new GeneralChoices
         {
             Volume = Number("volume"), Muted = Flag("muted"), Stretch = Flag("stretch"), Vsync = Flag("vsync"), PauseUnfocused = Flag("pauseUnfocused"),
-            Resolution = Number("resolution"), TextureFilter = Number("textureFilter"), ShowFps = Flag("showFps"),
+            Resolution = Number("resolution"), TextureFilter = Number("textureFilter"), ShowFps = Flag("showFps"), Sharpen = Flag("sharpen"),
         }.Valid();
 
         int? Number(string name) =>
