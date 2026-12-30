@@ -36,6 +36,22 @@ export function canPlay(state: Snapshot, game: LibraryGame) {
   return game.console === 'pc' ? !!game.executable : state.installed[game.console];
 }
 
+export function unavailableReason(state: Snapshot, game: LibraryGame) {
+  if (canPlay(state, game)) return null;
+  return game.console === 'pc'
+    ? 'Selecione o executável deste jogo para poder abri-lo.'
+    : platformNames[game.console] + ': o emulador não foi encontrado. Confira em Configurações.';
+}
+
+export const normalize = (text: string) => text.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+export function searchGames(games: LibraryGame[], query: string) {
+  const term = normalize(query.trim());
+  if (!term) return [];
+  return games.filter(game => normalize(game.name).includes(term))
+    .sort((left, right) => Number(!normalize(left.name).startsWith(term)) - Number(!normalize(right.name).startsWith(term)));
+}
+
 const day = 24 * 60 * 60 * 1000;
 
 export function relativeTime(timestamp: number, now = Date.now()) {

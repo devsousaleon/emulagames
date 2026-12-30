@@ -13,7 +13,7 @@ import Typography from '@mui/material/Typography';
 import { alpha } from '@mui/material/styles';
 import type { LibraryGame } from '../../../domain/games';
 import type { Snapshot } from '../../../shared/desktop-api';
-import { canPlay, duration, emulatorOf, gameDetail, isFavorite, platformNames, relativeTime } from '../app/games';
+import { duration, emulatorOf, gameDetail, isFavorite, platformNames, relativeTime, unavailableReason } from '../app/games';
 import { GameCover } from './GameCover';
 
 export function GameDetails({ game, state, disabled, pcDisabled, close, play, toggleFavorite, showInFolder, choosePcExecutable }: {
@@ -23,7 +23,7 @@ export function GameDetails({ game, state, disabled, pcDisabled, close, play, to
 }) {
   const favorite = isFavorite(state, game);
   const stats = state.settings.playStats[game.id];
-  const playable = canPlay(state, game);
+  const unavailable = unavailableReason(state, game);
   const facts: { label: string; value: string; path?: boolean }[] = [
     { label: 'Tempo jogado', value: duration(stats?.seconds ?? 0) },
     { label: 'Última sessão', value: relativeTime(stats?.lastPlayed ?? 0) },
@@ -58,15 +58,13 @@ export function GameDetails({ game, state, disabled, pcDisabled, close, play, to
         <Typography id="details-title" component="h2" sx={{ mt: 1.25, fontSize: 25, fontWeight: 700, letterSpacing: '-.035em', lineHeight: 1.12 }}>{game.name}</Typography>
       </div>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.25 }}>
-        <Button variant="contained" size="large" autoFocus startIcon={<PlayArrow/>} disabled={disabled || !playable}
+        <Button variant="contained" size="large" autoFocus startIcon={<PlayArrow/>} disabled={disabled || !!unavailable}
           onClick={() => play(game)} sx={{ flex: 1 }}>Jogar</Button>
         {game.console === 'pc' && <Button variant="outlined" color="inherit" disabled={pcDisabled} onClick={() => choosePcExecutable(game.id)}>
           {game.executable ? 'Trocar executável' : 'Selecionar executável'}
         </Button>}
       </Box>
-      {!playable && <Alert severity="warning">{game.console === 'pc'
-        ? 'Selecione o executável deste jogo para poder abri-lo.'
-        : platformNames[game.console] + ': o emulador não foi encontrado. Confira em Configurações.'}</Alert>}
+      {unavailable && <Alert severity="warning">{unavailable}</Alert>}
       <Box component="dl" sx={{ m: 0 }}>
         {facts.map(({ label, value, path }) => <Box key={label} sx={{
           display: 'flex', justifyContent: 'space-between', gap: 2, py: 1.4, borderBottom: 1, borderColor: 'divider', fontSize: 13,

@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import type { LibraryGame } from '../../../domain/games';
 import type { Snapshot } from '../../../shared/desktop-api';
-import { canPlay, platformNames, recentGames, relativeTime } from '../app/games';
+import { canPlay, normalize, platformNames, recentGames, relativeTime, searchGames } from '../app/games';
 import { GameCover } from './GameCover';
 import { KeyHint } from './Marks';
 
@@ -25,8 +25,6 @@ type Item =
   | { kind: 'game'; key: string; game: LibraryGame; disabled: boolean }
   | { kind: 'action'; key: string; action: PaletteAction; disabled: boolean };
 
-const normalize = (text: string) => text.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-
 export function CommandPalette({ state, disabled, actions, close, play, openDetails }: {
   state: Snapshot; disabled: boolean; actions: PaletteAction[]; close: () => void;
   play: (game: LibraryGame) => void; openDetails: (game: LibraryGame) => void;
@@ -38,9 +36,7 @@ export function CommandPalette({ state, disabled, actions, close, play, openDeta
   const term = normalize(query.trim());
   const recent = recentGames(state, 5);
   const gameMatches = term
-    ? state.games.filter(game => normalize(game.name).includes(term))
-      .sort((left, right) => Number(!normalize(left.name).startsWith(term)) - Number(!normalize(right.name).startsWith(term)))
-    : recent;
+    ? searchGames(state.games, query) : recent;
   const actionMatches = actions.filter(action => !term || normalize(action.label + ' ' + (action.keywords ?? '')).includes(term));
   const items: Item[] = [
     ...gameMatches.slice(0, 6).map(game => ({
