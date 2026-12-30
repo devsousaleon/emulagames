@@ -63,6 +63,8 @@ export function TvMode({ state, notice, busy, refreshing, desktop, run, play, re
   const selected = useRef<HTMLLIElement>(null);
   const currentTab = useRef<HTMLButtonElement>(null);
   const lastMove = useRef(0);
+  // Leaving by accident would be easy when the app always opens here, so Back offers the menu first.
+  const backOpensMenu = state.settings.startMode === 'tv';
 
   const close = () => setOverlay(null);
   const moveTo = (next: number) => { if (shelf) setPositions({ ...positions, [shelf.id]: next }); };
@@ -79,7 +81,7 @@ export function TvMode({ state, notice, busy, refreshing, desktop, run, play, re
 
   useTvInput(!overlay, command => {
     if (overlay) return;
-    if (command === 'menu') return setOverlay({ kind: 'menu' });
+    if (command === 'menu' || command === 'back' && backOpensMenu) return setOverlay({ kind: 'menu' });
     if (command === 'back') return exit();
     if (!shelf || !game) return;
     if (command === 'previous' || command === 'next') {
@@ -177,7 +179,7 @@ export function TvMode({ state, notice, busy, refreshing, desktop, run, play, re
       }}>
         <PadButton letter="A" color="success">Jogar</PadButton>
         <PadButton letter="Y" color="warning">Favoritar</PadButton>
-        <PadButton letter="B" color="error">Sair</PadButton>
+        {!backOpensMenu && <PadButton letter="B" color="error">Sair</PadButton>}
         <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.25 }}><PadKey>LT</PadKey><PadKey>RT</PadKey>Pular letra</Box>
         <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.25 }}><PadKey>Start</PadKey>Menu</Box>
         <Box component="span" sx={{ ml: 'auto', color: 'text.secondary', fontSize: 13 }}>Teclado: ← → navegar · Q / E prateleira · A / D letra · Enter jogar · F favoritar · M menu</Box>

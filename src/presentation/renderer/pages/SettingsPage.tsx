@@ -1,9 +1,12 @@
 import Add from '@mui/icons-material/Add';
 import CheckCircle from '@mui/icons-material/CheckCircle';
 import DarkModeOutlined from '@mui/icons-material/DarkModeOutlined';
+import DesktopWindowsOutlined from '@mui/icons-material/DesktopWindowsOutlined';
 import ErrorIcon from '@mui/icons-material/Error';
 import LightModeOutlined from '@mui/icons-material/LightModeOutlined';
 import Refresh from '@mui/icons-material/Refresh';
+import SportsEsportsOutlined from '@mui/icons-material/SportsEsportsOutlined';
+import TvOutlined from '@mui/icons-material/TvOutlined';
 import Warning from '@mui/icons-material/Warning';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -21,9 +24,11 @@ import TextField from '@mui/material/TextField';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
+import type { SvgIconComponent } from '@mui/icons-material';
 import { useState } from 'react';
 import { platformIds, systems } from '../../../domain/games';
-import type { SettingKey } from '../../../domain/settings';
+import { startModes } from '../../../domain/settings';
+import type { SettingKey, StartMode } from '../../../domain/settings';
 import type { UpdateStatus } from '../../../domain/update';
 import type { DesktopApi, Snapshot } from '../../../shared/desktop-api';
 import { platformHealth, platformNames, emulatorOf } from '../app/games';
@@ -60,6 +65,28 @@ function AppearanceCard({ appearance }: { appearance: Appearance }) {
       {accents.map(id => <ToggleButton key={id} value={id} sx={{ gap: 1, px: 1.5 }}>
         <Box component="span" sx={{ width: 14, height: 14, borderRadius: '50%', bgcolor: accentColors[id][mode] }}/>{accentNames[id]}
       </ToggleButton>)}
+    </ToggleButtonGroup>
+  </Card>;
+}
+
+const startOptions: Record<StartMode, { label: string; icon: SvgIconComponent; description: string }> = {
+  desktop: { label: 'Área de trabalho', icon: DesktopWindowsOutlined, description: 'Abre nesta janela. O Modo TV fica disponível no menu.' },
+  tv: { label: 'Modo TV', icon: TvOutlined, description: 'Abre direto no Modo TV, em tela cheia.' },
+  auto: { label: 'Automático', icon: SportsEsportsOutlined, description: 'Abre nesta janela e entra no Modo TV quando você aperta um botão do controle.' },
+};
+
+function StartCard({ mode, disabled, run, desktop }: { mode: StartMode; disabled: boolean; run: Run; desktop?: DesktopApi }) {
+  return <Card component="section" aria-labelledby="start-title" sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 3, mb: 2, px: 3, py: 2.5 }}>
+    <Box sx={{ flex: 1, minWidth: 200 }}>
+      <Typography id="start-title" variant="h2">Ao abrir o EmulaGames</Typography>
+      <Typography variant="body2" sx={{ color: 'text.secondary' }}>{startOptions[mode].description}</Typography>
+    </Box>
+    <ToggleButtonGroup exclusive size="small" value={mode} disabled={disabled} aria-labelledby="start-title"
+      onChange={(_event, value: StartMode | null) => value && run(() => desktop!.setStartMode(value))}>
+      {startModes.map(id => {
+        const { label, icon: Icon } = startOptions[id];
+        return <ToggleButton key={id} value={id} sx={{ gap: 1, px: 1.75 }}><Icon fontSize="small"/>{label}</ToggleButton>;
+      })}
     </ToggleButtonGroup>
   </Card>;
 }
@@ -142,9 +169,10 @@ export function SettingsPage({ state, ready, busy, run, desktop, reviewPcGames, 
   return <>
     <Box sx={{ mb: 3 }}>
       <Typography variant="h1">Configurações</Typography>
-      <Typography variant="body2" sx={{ mt: .75, color: 'text.secondary' }}>Gerencie a aparência, as instalações, a BIOS do PS2 e as pastas da biblioteca.</Typography>
+      <Typography variant="body2" sx={{ mt: .75, color: 'text.secondary' }}>Gerencie a aparência, a abertura, as instalações, a BIOS do PS2 e as pastas da biblioteca.</Typography>
     </Box>
     <AppearanceCard appearance={appearance}/>
+    <StartCard mode={state.settings.startMode} disabled={disabled} run={run} desktop={desktop}/>
     <UpdateCard state={state} disabled={disabled} run={run} desktop={desktop}/>
     <Card component="section" aria-labelledby="setup-title" sx={{ display: 'flex', alignItems: 'center', gap: 3, mb: 2, px: 3, py: 2.5 }}>
       <Box role="img" aria-label={done + ' de ' + checks.length + ' itens prontos'} sx={{ position: 'relative', display: 'grid', placeItems: 'center', flex: 'none' }}>

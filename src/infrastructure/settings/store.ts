@@ -1,7 +1,7 @@
 import { copyFile, mkdir, rename, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import { platformIds } from '../../domain/games';
-import { settingKeys } from '../../domain/settings';
+import { isStartMode, settingKeys } from '../../domain/settings';
 import type { Settings } from '../../domain/settings';
 import { isDisplayMode } from '../../domain/session';
 import { readOptional } from '../filesystem/files';
@@ -45,6 +45,7 @@ export function createSettingsStore({ settingsFile, home, documents }: Preferenc
   async function load(): Promise<{ settings: Settings; notice: string }> {
     const files = join(home, 'Desktop', 'Arquivos');
     const defaults: Settings = {
+      startMode: 'desktop',
       ps2Executable: join(files, 'emulador ps2', 'PlayStation 2', 'pcsx2-qt.exe'),
       ps2BiosDirectory: join(files, 'emulador ps2', 'BIOS'),
       ps2BiosFile: 'scph39001.bin',
@@ -63,6 +64,7 @@ export function createSettingsStore({ settingsFile, home, documents }: Preferenc
     };
     const { saved, notice } = await readPreferences();
     if (saved) {
+      if (isStartMode(saved.startMode)) defaults.startMode = saved.startMode;
       for (const key of settingKeys) {
         if (typeof saved[key] === 'string' && isAbsolute(saved[key])) defaults[key] = saved[key];
       }

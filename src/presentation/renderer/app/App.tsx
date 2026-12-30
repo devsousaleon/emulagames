@@ -34,6 +34,7 @@ import { Sidebar } from '../components/Sidebar';
 import type { NavTarget } from '../components/Sidebar';
 import { desktop } from '../integration/desktop';
 import { useDesktopState } from '../integration/useDesktopState';
+import { useGamepad } from '../integration/useTvInput';
 import { HomePage } from '../pages/HomePage';
 import { LibraryPage } from '../pages/LibraryPage';
 import { LoadingScreen } from '../pages/LoadingScreen';
@@ -80,6 +81,18 @@ export function App({ appearance }: { appearance: Appearance }) {
     // A game opened from TV mode keeps the screen, so only leaving the mode restores the window.
     return () => { api.setTvFullscreen(false).catch(() => {}); };
   }, [tv]);
+  const { startMode } = state.settings;
+  const startApplied = useRef(false);
+  useEffect(() => {
+    if (!desktop || !ready || startApplied.current) return;
+    startApplied.current = true;
+    if (startMode === 'tv') setTv(true);
+  }, [ready, startMode]);
+  // Chromium only reveals a controller after one of its buttons is pressed.
+  useGamepad(!!desktop && startMode === 'auto' && !tv && !state.session, () => {
+    setPalette(false);
+    setTv(true);
+  });
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && page !== 'session' && !tvActive) {

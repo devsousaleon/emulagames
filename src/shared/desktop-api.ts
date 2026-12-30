@@ -1,5 +1,5 @@
 import type { ConsoleId, LibraryGame, PlatformId } from '../domain/games';
-import type { BiosOption, SettingKey, Settings } from '../domain/settings';
+import type { BiosOption, SettingKey, Settings, StartMode } from '../domain/settings';
 import type { DisplayMode, LaunchMode, Session, Viewport, WindowAction } from '../domain/session';
 import type { UpdateStatus } from '../domain/update';
 
@@ -41,6 +41,7 @@ export interface DesktopApi {
   clearUpdateToken(): Promise<void>;
   openUpdateTokenPage(): Promise<void>;
   setTvFullscreen(active: boolean): Promise<void>;
+  setStartMode(mode: StartMode): Promise<void>;
   quit(): Promise<void>;
   shutdownComputer(): Promise<void>;
   viewport(bounds: Viewport | null): void;

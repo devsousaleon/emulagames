@@ -9,7 +9,7 @@ export const id = (letter: string) => letter.repeat(24);
 
 export function makeState(): Snapshot {
   const settings: Settings = {
-    ps2Executable: '', ps2BiosDirectory: '', ps2BiosFile: '', ps3Executable: '', snesExecutable: '',
+    startMode: 'desktop', ps2Executable: '', ps2BiosDirectory: '', ps2BiosFile: '', ps3Executable: '', snesExecutable: '',
     gameDirectories: { ps2: [], ps3: [], snes: [], pc: [] },
     pcExecutables: {}, gameDisplayModes: {}, favorites: [], playStats: {},
   };

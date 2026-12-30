@@ -76,6 +76,11 @@ async function startApp() {
     },
   });
 
+  function reveal() {
+    if (state.settings.startMode === 'tv') window.setFullScreen(true);
+    window.show();
+  }
+
   function publish() {
     if (!window.isDestroyed()) window.webContents.send('arcade:snapshot', state);
   }
@@ -144,12 +149,12 @@ async function startApp() {
   startupProgress(82, 'Localizando jogos e emuladores', window);
   if (!portableProgress) {
     await painted;
-    window.show();
+    reveal();
   }
   await library.refresh();
   await painted;
   startupProgress(100, 'EmulaGames pronto', window);
-  if (portableProgress) window.show();
+  if (portableProgress) reveal();
   updates.start();
 }
 

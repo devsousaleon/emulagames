@@ -6,7 +6,7 @@ import type { createGameSessions } from '../../application/sessions/game-session
 import type { createAppUpdates } from '../../application/updates/app-updates';
 import { isConsole, isPlatform } from '../../domain/games';
 import type { PcGame } from '../../domain/games';
-import { settingKeys } from '../../domain/settings';
+import { isStartMode, settingKeys } from '../../domain/settings';
 import type { SettingKey } from '../../domain/settings';
 import { isDisplayMode, isMode } from '../../domain/session';
 import type { Viewport } from '../../domain/session';
@@ -77,6 +77,11 @@ export function registerDesktopHandlers({
   register('set-bios', async file => {
     if (typeof file !== 'string' || !state.bios.some(item => item.file === file)) throw new Error('BIOS indisponível.');
     await saveSettings(settings => ({ ...settings, ps2BiosFile: file }));
+    publish();
+  });
+  register('set-start-mode', async mode => {
+    if (!isStartMode(mode)) throw new Error('Modo de abertura inválido.');
+    await saveSettings(settings => ({ ...settings, startMode: mode }));
     publish();
   });
   register('quit', () => window.close());
@@ -200,6 +205,8 @@ export function registerDesktopHandlers({
     if (typeof active !== 'boolean') throw new Error('Modo de tela inválido.');
     // A running session controls the fullscreen state from its own toolbar.
     if (active && state.session) return;
+    // Startup decides how to reveal the window, and changing a hidden one would show it early.
+    if (!window.isVisible()) return;
     if (window.isFullScreen() !== active) window.setFullScreen(active);
   });
 

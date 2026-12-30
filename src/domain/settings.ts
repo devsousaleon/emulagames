@@ -11,7 +11,11 @@ export interface PlayRecord {
   seconds: number;
 }
 
+export const startModes = ['desktop', 'tv', 'auto'] as const;
+export type StartMode = typeof startModes[number];
+
 export interface Settings {
+  startMode: StartMode;
   ps2Executable: string;
   ps2BiosDirectory: string;
   ps2BiosFile: string;
@@ -26,5 +30,9 @@ export interface Settings {
 
 export const executables = { ps2: 'ps2Executable', ps3: 'ps3Executable', snes: 'snesExecutable' } as const;
 export type SettingKey = typeof executables[ConsoleId] | 'ps2BiosDirectory';
+
+export function isStartMode(mode: unknown): mode is StartMode {
+  return startModes.some(item => item === mode);
+}
 
 export const settingKeys: SettingKey[] = [...Object.values(executables), 'ps2BiosDirectory'];
