@@ -228,6 +228,8 @@ internal static class PortableLauncher
         string updateRequest = Path.Combine(directory, "update.txt");
         start.EnvironmentVariables["EMULAGAMES_STARTUP_PROGRESS"] = progressFile;
         start.EnvironmentVariables["EMULAGAMES_UPDATE_REQUEST"] = updateRequest;
+        // The bundled emulators stay in this file until the application needs them.
+        start.EnvironmentVariables["EMULAGAMES_PACKAGE"] = Executable;
         splash.Report(49, "Abrindo o EmulaGames");
         using (Process app = Process.Start(start))
         {
