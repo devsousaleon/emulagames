@@ -32,6 +32,23 @@ const ares = {
   required: ['ares.exe', 'SDL3.dll', 'Database/Super Famicom.bml', 'LICENSE.txt'],
 };
 
+// The last part of the version is the revision of the source code, which the program links to.
+const rpcs3 = {
+  name: 'rpcs3',
+  version: '0.0.44-20806-43cc2751',
+  url: 'https://github.com/RPCS3/rpcs3-binaries-win/releases/download/build-43cc2751487d3fe2c194e8ed94eb40f49ee8b5dc/rpcs3-v0.0.44-20806-43cc2751_win64_msvc.7z',
+  sha256: 'f1429dd087ec2191cf1eaff3011e9fe9efd769b4743dd0bc8aac11383fd34f1c',
+  exclude: ['test'],
+  translations: 'qt6/translations',
+  languages: ['qt_pt_BR.qm'],
+  license: {
+    file: 'LICENSE.txt',
+    url: 'https://raw.githubusercontent.com/RPCS3/rpcs3/43cc2751487d3fe2c194e8ed94eb40f49ee8b5dc/LICENSE',
+    sha256: '39db8f9acf036595a2566ea3fe560bc7bd65d8749f088e0f4a4ef2f8a6cb4b34',
+  },
+  required: ['rpcs3.exe', 'qt6/plugins/platforms/qwindows.dll', 'GuiConfigs/config_database.dat', 'config/input_configs/gamecontrollerdb.txt', 'Icons/ui', 'LICENSE.txt'],
+};
+
 const windows = process.env.SystemRoot ?? 'C:/Windows';
 const options = { stdio: 'inherit', windowsHide: true };
 const exists = file => stat(file).then(() => true, () => false);
@@ -52,11 +69,12 @@ async function extract(emulator, archive, program) {
   if (emulator.include) {
     const files = emulator.include.map(file => emulator.folder + '/' + file);
     execFileSync(tar, ['-xf', archive, '-C', program, '--strip-components', '1', ...files], options);
-    await download(emulator.license, join(program, emulator.license.file));
-    return;
+  } else {
+    const translations = emulator.translations ?? 'translations';
+    execFileSync(tar, ['-xf', archive, '-C', program, ...emulator.exclude.flatMap(item => ['--exclude', item]), '--exclude', 'translations'], options);
+    execFileSync(tar, ['-xf', archive, '-C', program, ...emulator.languages.map(file => translations + '/' + file)], options);
   }
-  execFileSync(tar, ['-xf', archive, '-C', program, ...emulator.exclude.flatMap(item => ['--exclude', item]), '--exclude', 'translations'], options);
-  execFileSync(tar, ['-xf', archive, '-C', program, ...emulator.languages.map(file => 'translations/' + file)], options);
+  if (emulator.license) await download(emulator.license, join(program, emulator.license.file));
 }
 
 async function pack(emulator, cache, packer, compiler) {
@@ -98,6 +116,6 @@ export async function packEmulators(root, compiler) {
   const packer = join(root, 'src/native/emulator-pack/EmulatorPack.cs');
   await mkdir(cache, { recursive: true });
   const resources = [];
-  for (const emulator of [pcsx2, ares]) resources.push(await pack(emulator, cache, packer, compiler));
+  for (const emulator of [pcsx2, ares, rpcs3]) resources.push(await pack(emulator, cache, packer, compiler));
   return resources;
 }
