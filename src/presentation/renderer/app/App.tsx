@@ -40,6 +40,7 @@ import type { NavTarget } from '../components/Sidebar';
 import { desktop } from '../integration/desktop';
 import { useDesktopState } from '../integration/useDesktopState';
 import { useGamepad } from '../integration/useTvInput';
+import { usePadShortcuts } from '../integration/usePadShortcuts';
 import { HomePage } from '../pages/HomePage';
 import { LibraryPage } from '../pages/LibraryPage';
 import { LoadingScreen } from '../pages/LoadingScreen';
@@ -101,6 +102,7 @@ export function App({ appearance }: { appearance: Appearance }) {
     setPalette(false);
     setTv(true);
   });
+  usePadShortcuts(!!desktop && state.settings.hotkeys.gamepad && state.session?.phase === 'embedded', action => { desktop!.padAction(action).catch(() => {}); });
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && page !== 'session' && !tvActive && !controls && !quality) {

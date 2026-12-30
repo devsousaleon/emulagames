@@ -38,6 +38,23 @@ public sealed class HotkeyOptionsTests : IDisposable
     }
 
     [Fact]
+    public void Os_atalhos_no_controle_so_mudam_salvar_e_carregar()
+    {
+        const string original = "[Hotkeys]\r\nSaveStateToSlot = Keyboard/F1\r\nTogglePause = Keyboard/Space\r\nToggleFrameLimit = Keyboard/F4\r\n";
+        var changed = Apply(Platforms.Ps2, new() { Hotkeys = new() { Gamepad = true } }, original);
+        Assert.Equal("Keyboard/F2", Pcsx2.GetSetting(changed, "Hotkeys", "SaveStateToSlot"));
+        Assert.Equal("Keyboard/F4", Pcsx2.GetSetting(changed, "Hotkeys", "LoadStateFromSlot"));
+        Assert.Equal("Keyboard/Space", Pcsx2.GetSetting(changed, "Hotkeys", "TogglePause"));
+        Assert.Equal("", Pcsx2.GetSetting(changed, "Hotkeys", "ToggleFrameLimit"));
+        Assert.Null(Pcsx2.GetSetting(changed, "Hotkeys", "Mute"));
+
+        Assert.Null(On.Hotkeys.StateKeys());
+        Assert.Equal(("F2", "F4"), (On.Hotkeys with { Gamepad = true }).StateKeys());
+        // A shortcut without a key receives a free one, which no other action uses.
+        Assert.Equal(("F1", "F3"), (On.Hotkeys with { Gamepad = true, SaveState = null, LoadState = null, Pause = "F2" }).StateKeys());
+    }
+
+    [Fact]
     public void O_F11_deixa_de_gravar_video_no_RPCS3()
     {
         var changed = Apply(Platforms.Ps3, On, "[Shortcuts]\r\ngame_window_restart=Ctrl+R\r\ngw_home_menu=F2\r\n");

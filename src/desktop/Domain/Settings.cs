@@ -63,6 +63,20 @@ internal sealed record Hotkeys
     public string? VolumeDown { get; init; } = "F9";
     public string? VolumeUp { get; init; } = "F10";
 
+    // Saves, loads and closes with buttons of the controller, which press the keys of the emulator.
+    public bool Gamepad { get; init; }
+
+    // Without the shortcuts for all the consoles, the controller still needs its own two keys.
+    public (string Save, string Load)? StateKeys()
+    {
+        if (!Gamepad) return null;
+        var used = Enabled ? Values() : [];
+        var save = SaveState ?? Free(LoadState);
+        return (save, LoadState ?? Free(save));
+
+        string Free(string? other) => Keys.First(key => key != other && !used.Contains(key));
+    }
+
     public IReadOnlyList<string?> Values() => [SaveState, LoadState, Pause, Restart, Screenshot, Mute, VolumeDown, VolumeUp];
 
     public bool IsValid()

@@ -44,6 +44,7 @@ internal sealed class GameSessions(
         public string Phase { get; set; } = SessionPhases.Starting;
         public string? GameId { get; init; }
         public bool FromTv { get; init; }
+        public (string Save, string Load)? StateKeys { get; init; }
         public DateTimeOffset StartedAt { get; set; }
         public bool ProcessEnded { get; set; }
         public string ExitNotice { get; set; } = "";
@@ -166,6 +167,9 @@ internal sealed class GameSessions(
             case "ended":
                 EndSession(tracked, tracked.ExitNotice);
                 break;
+            case "close-request":
+                if (tracked.Phase == SessionPhases.Embedded) Stop();
+                break;
             case "leave-fullscreen":
                 LeaveFullscreen();
                 break;
@@ -209,7 +213,7 @@ internal sealed class GameSessions(
         if (plan.DirectWindow) display = DisplayModes.Native;
         else if (plan.GameId is { } id && state.Settings.GameDisplayModes.TryGetValue(id, out var preferred)) display = preferred;
 
-        var tracked = running = new Running { GameId = plan.GameId, FromTv = tv, StartedAt = clock() };
+        var tracked = running = new Running { GameId = plan.GameId, FromTv = tv, StateKeys = plan.StateKeys, StartedAt = clock() };
         if (tv && !window.IsFullscreen) window.SetFullscreen(true);
         state.Session = new()
         {
@@ -278,6 +282,23 @@ internal sealed class GameSessions(
         if (running == tracked && tracked.Phase == SessionPhases.Closing)
             PatchSession(previous, state.Session?.Notice is null ? "Se houver uma confirmação aberta, conclua a ação na janela do jogo."
                 : "O jogo ainda está sendo preparado e será encerrado ao fim desta etapa.");
+    }
+
+    // The page reads the controller even while another program is in use, so the bridge only obeys with the game in front.
+    public void PadAction(string? action)
+    {
+        if (running is not { Phase: SessionPhases.Embedded } tracked) return;
+        switch (action)
+        {
+            case "save" or "load":
+                if (tracked.StateKeys is var (save, load)) SendBridge("press " + (action == "save" ? save : load).Substring(1));
+                break;
+            case "quit":
+                SendBridge("ask-close");
+                break;
+            default:
+                throw new ArgumentException("Ação do controle inválida.");
+        }
     }
 
     public void Attach()

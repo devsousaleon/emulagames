@@ -1,7 +1,7 @@
 import type { ControllerPort, Controls, ControlsConsole } from '../domain/controls';
 import type { ConsoleId, LibraryGame, PlatformId } from '../domain/games';
 import type { BiosOption, GeneralChoices, Hotkeys, ReplaceableConsole, SettingKey, Settings, StartMode } from '../domain/settings';
-import type { DisplayMode, LaunchMode, Session, Viewport, WindowAction } from '../domain/session';
+import type { DisplayMode, LaunchMode, PadAction, Session, Viewport, WindowAction } from '../domain/session';
 import type { UpdateStatus } from '../domain/update';
 
 export interface Snapshot {
@@ -49,6 +49,8 @@ export interface DesktopApi {
   stop(): Promise<void>;
   detach(): Promise<void>;
   attach(): Promise<void>;
+  /** Only has effect while the game is in front. */
+  padAction(action: PadAction): Promise<void>;
   setDisplayMode(mode: DisplayMode): Promise<void>;
   windowAction(action: WindowAction): Promise<void>;
   checkForUpdate(): Promise<void>;

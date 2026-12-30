@@ -64,6 +64,7 @@ export function connectWebView(webview: WebView): DesktopApi {
     stop: () => call('stop'),
     detach: () => call('detach'),
     attach: () => call('attach'),
+    padAction: action => call('padAction', action),
     setDisplayMode: mode => call('setDisplayMode', mode),
     windowAction: action => call('windowAction', action),
     checkForUpdate: () => call('checkForUpdate'),

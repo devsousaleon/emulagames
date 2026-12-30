@@ -14,13 +14,24 @@ export function HotkeysCard({ hotkeys, disabled, run, desktop }: { hotkeys: Hotk
   return <Card component="section" aria-labelledby="hotkeys-title" sx={{ mb: 2, px: 3, py: 2.5 }}>
     <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 3 }}>
       <Box sx={{ flex: 1, minWidth: 200 }}>
-        <Typography id="hotkeys-title" variant="h2">Atalhos do teclado</Typography>
+        <Typography id="hotkeys-title" variant="h2">Atalhos</Typography>
         <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-          {hotkeys.enabled ? 'As mesmas teclas em todos os consoles, a partir da próxima abertura de um jogo.' : 'Cada emulador usa os próprios atalhos.'}
+          {hotkeys.enabled ? 'As mesmas teclas em todos os consoles, a partir da próxima abertura de um jogo.' : 'Cada emulador usa as próprias teclas.'}
         </Typography>
       </Box>
-      <FormControlLabel label="Usar os mesmos em todos" control={<Switch checked={hotkeys.enabled} disabled={disabled}
+      <FormControlLabel label="Usar as mesmas teclas em todos" control={<Switch checked={hotkeys.enabled} disabled={disabled}
         onChange={event => save({ ...hotkeys, enabled: event.target.checked })}/>}/>
+    </Box>
+    <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 3, mt: 1.5, pt: 1.5, borderTop: 1, borderColor: 'divider' }}>
+      <Box sx={{ flex: 1, minWidth: 200 }}>
+        <Typography variant="h3">No controle</Typography>
+        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+          Segure Select e R1 para salvar o estado, Select e L1 para carregar, ou Select e Start por um segundo para encerrar o jogo.
+          {hotkeys.gamepad && !hotkeys.enabled && hotkeys.saveState && hotkeys.loadState && ' As teclas ' + hotkeys.saveState + ' e ' + hotkeys.loadState + ' também passam a salvar e carregar em todos os consoles.'}
+        </Typography>
+      </Box>
+      <FormControlLabel label="Usar atalhos no controle" control={<Switch checked={hotkeys.gamepad} disabled={disabled}
+        onChange={event => save({ ...hotkeys, gamepad: event.target.checked })}/>}/>
     </Box>
     {hotkeys.enabled && <>
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 1.75, mt: 2.25 }}>

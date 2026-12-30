@@ -69,7 +69,7 @@ public sealed class GameSessionsTests
     private Task Launch(string platform = Platforms.Pc, bool tv = false, bool direct = false) => sessions.Launch(() => Task.FromResult(new LaunchPlan
     {
         Platform = platform, Mode = LaunchModes.Game, Label = "Jogo", Application = "Jogo", Installation = new("jogo.exe", "."),
-        GameId = Game, DirectWindow = direct,
+        GameId = Game, DirectWindow = direct, StateKeys = platform == Platforms.Pc ? null : ("F2", "F12"),
     }), tv);
 
     [Fact]
@@ -82,6 +82,37 @@ public sealed class GameSessionsTests
         await Launch();
         Assert.Equal(2, runtime.Starts);
         Assert.False(sessions.Active);
+    }
+
+    [Fact]
+    public async Task O_controle_salva_carrega_e_encerra_so_com_o_jogo_aberto()
+    {
+        await Launch(Platforms.Ps2);
+        var before = runtime.Sent.Count;
+        sessions.PadAction("save");
+        Assert.Equal(before, runtime.Sent.Count);
+        runtime.Line("embedded");
+        sessions.PadAction("save");
+        sessions.PadAction("load");
+        sessions.PadAction("quit");
+        Assert.Equal(["press 2", "press 12", "ask-close"], runtime.Sent.Skip(before));
+        Assert.Throws<ArgumentException>(() => sessions.PadAction("outra"));
+        // The bridge only asks for the end when the game is in front.
+        runtime.Line("close-request");
+        Assert.Equal("close", runtime.Sent.Last());
+        Assert.Equal(SessionPhases.Closing, state.Session!.Phase);
+    }
+
+    [Fact]
+    public async Task Um_jogo_de_PC_so_pode_ser_encerrado_pelo_controle()
+    {
+        await Launch();
+        runtime.Line("embedded");
+        var before = runtime.Sent.Count;
+        sessions.PadAction("save");
+        Assert.Equal(before, runtime.Sent.Count);
+        sessions.PadAction("quit");
+        Assert.Equal("ask-close", runtime.Sent.Last());
     }
 
     [Fact]

@@ -4,6 +4,8 @@ export type LaunchMode = 'menu' | 'bios' | 'game';
 export type DisplayMode = 'native' | 'fit' | 'stretch';
 export type WindowAction = 'minimize' | 'toggle-maximize' | 'toggle-fullscreen';
 
+export type PadAction = 'save' | 'load' | 'quit';
+
 export interface Viewport {
   x: number;
   y: number;

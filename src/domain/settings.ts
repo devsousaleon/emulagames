@@ -53,10 +53,14 @@ export type HotkeyAction = typeof hotkeyActions[number];
 export const hotkeyKeys = ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F12'] as const;
 
 /** While it is off, each emulator keeps its own shortcuts. */
-export type Hotkeys = Record<HotkeyAction, string | null> & { enabled: boolean };
+export type Hotkeys = Record<HotkeyAction, string | null> & {
+  enabled: boolean;
+  /** Saves, loads and closes with buttons of the controller. */
+  gamepad: boolean;
+};
 
 export const defaultHotkeys: Hotkeys = {
-  enabled: false, saveState: 'F2', loadState: 'F4', pause: 'F6', restart: null, screenshot: 'F12', mute: 'F8', volumeDown: 'F9', volumeUp: 'F10',
+  enabled: false, gamepad: false, saveState: 'F2', loadState: 'F4', pause: 'F6', restart: null, screenshot: 'F12', mute: 'F8', volumeDown: 'F9', volumeUp: 'F10',
 };
 
 /** A key belongs to a single action, so the one that had it loses it. */

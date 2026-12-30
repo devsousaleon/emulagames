@@ -82,6 +82,7 @@ internal sealed class DesktopActions
         On("stop", _ => sessions.Stop());
         On("detach", _ => sessions.Detach());
         On("attach", _ => sessions.Attach());
+        On("padAction", args => sessions.PadAction(Text(args, 0)));
         On("setDisplayMode", args => SetDisplayMode(Text(args, 0)));
         On("windowAction", args => sessions.WindowAction(Text(args, 0)));
         On("checkForUpdate", _ => updates.Check());

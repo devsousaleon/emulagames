@@ -25,9 +25,12 @@ internal static class HotkeyOptions
     // The entries are the shortcuts that the emulator has now. The ones that use a chosen key lose it.
     internal static Dictionary<string, string?> Wanted(string console, Hotkeys hotkeys, IReadOnlyDictionary<string, string> entries, IReadOnlyDictionary<string, string?> originals)
     {
-        if (!hotkeys.Enabled) return [];
-        var keys = hotkeys.Values().Select(key => key is null ? "" : Format(console, key)).ToList();
-        var wanted = Names[console].Select((name, index) => (name, index)).ToDictionary(item => item.name, item => (string?)keys[item.index]);
+        var chosen = hotkeys.Enabled ? hotkeys.Values().ToList() : [];
+        // The controller only saves and loads, so the other shortcuts stay as they are.
+        if (hotkeys.StateKeys() is var (save, load)) chosen = [save, load, .. chosen.Skip(2)];
+        if (chosen.Count == 0) return [];
+        var keys = chosen.Select(key => key is null ? "" : Format(console, key)).ToList();
+        var wanted = Names[console].Take(keys.Count).Select((name, index) => (name, index)).ToDictionary(item => item.name, item => (string?)keys[item.index]);
         foreach (var name in entries.Keys.Union(originals.Keys).Where(name => !wanted.ContainsKey(name)).ToList())
         {
             var value = originals.TryGetValue(name, out var original) ? original : entries[name];

@@ -350,8 +350,7 @@ internal sealed partial class WindowBridge
     private void AnnounceFocus()
     {
         if ((console != "snes" && !pauseUnfocused) || active == null || outside) return;
-        IntPtr foreground = GetForegroundWindow();
-        bool focused = BelongsToProcess(foreground) || (IsWindowVisible(surface) && (foreground == host || foreground == surface));
+        bool focused = IsInUse();
         if (console != "snes") {
             // The others pause without the keyboard focus, which the buttons of EmulaGames also take. Windows has no window in front for a moment during a change.
             DateTime now = DateTime.UtcNow;
@@ -375,6 +374,12 @@ internal sealed partial class WindowBridge
         // To pause, ares also needs to know when another program was already in front.
         if (focused || announcedFocus || pauseUnfocused) PostMessage(active.Handle, WmActivate, new IntPtr(focused ? 1 : 0), IntPtr.Zero);
         announcedFocus = focused;
+    }
+
+    private bool IsInUse()
+    {
+        IntPtr foreground = GetForegroundWindow();
+        return BelongsToProcess(foreground) || ((directWindow || IsWindowVisible(surface)) && (foreground == host || foreground == surface));
     }
 
     // The emulators ignore the change while they open a game.
@@ -592,6 +597,12 @@ internal sealed partial class WindowBridge
                 if (directWindow && !fullscreen) raiseDirectWindow = true;
                 break;
             case "close": RequestClose(); break;
+            case "press":
+                if (active != null && !outside && IsInUse()) PressFunctionKey(int.Parse(parts[1], CultureInfo.InvariantCulture));
+                break;
+            case "ask-close":
+                if (active != null && !outside && IsInUse()) Console.WriteLine("close-request");
+                break;
             case "detach": Detach(); break;
             case "attach":
                 if (!outside) break;

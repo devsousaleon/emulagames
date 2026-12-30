@@ -47,7 +47,7 @@ if (web) {
   execFileSync(compiler, [
     '/nologo', '/optimize+', '/target:exe', '/platform:anycpu',
     '/out:' + join(output, 'window-bridge.exe'), join(gameWindow, 'WindowBridge.cs'),
-    join(gameWindow, 'WindowProjection.cs'), join(gameWindow, 'ProcessTree.cs'),
+    join(gameWindow, 'WindowProjection.cs'), join(gameWindow, 'ProcessTree.cs'), join(gameWindow, 'KeyPress.cs'),
   ], { stdio: 'inherit', windowsHide: true });
   // The project copies the interface and the bridge above to its own output.
   execFileSync('dotnet', ['build', join(root, 'src/desktop'), '-c', 'Release', '--nologo', '-v', 'quiet'], { stdio: 'inherit', windowsHide: true });
