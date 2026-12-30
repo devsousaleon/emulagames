@@ -33,6 +33,7 @@ internal static class ConsoleLaunch
             if (!bios.Any(item => item.File == settings.Ps2BiosFile))
                 throw new InvalidOperationException("Selecione uma BIOS do PS2 em Configurações.");
             installation = Pcsx2.Prepare(data, settings, bios, mode != LaunchModes.Menu, bundled);
+            GameControls.Apply(data, console, "", gamePath is null ? null : Paths.GameId(console, gamePath));
             // Without its interface, PCSX2 opens a window that only has the image.
             if (mode == LaunchModes.Bios) arguments = ["-nogui", "-nofullscreen", "-bios"];
             else if (gamePath is not null) arguments = ["-nogui", "-nofullscreen", "--", gamePath];
@@ -44,6 +45,7 @@ internal static class ConsoleLaunch
             var folder = Rpcs3.Folder(settings, data, bundled is not null);
             if (bundled is not null) installation = Rpcs3.Prepare(data, folder, gamePath is not null, bundled);
             Rpcs3.ApplyGeneral(data, folder, settings);
+            GameControls.Apply(data, console, folder, gamePath is null ? null : Paths.GameId(console, gamePath));
             Rpcs3.ApplyHotkeys(data, folder, settings);
             Rpcs3.SyncGames(data, folder, ConsoleCatalog.Scan(settings, Platforms.Ps3, folder));
             if (gamePath is not null)

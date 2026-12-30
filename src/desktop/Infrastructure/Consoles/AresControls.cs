@@ -47,25 +47,32 @@ internal static class AresControls
         input.StartsWith("Keyboard/") ? Keys.Contains(input.Substring(9))
             : Regex.Match(input, @"^SDL-\d/(.+)\z") is { Success: true } pad && SdlControllers.Names.Contains(pad.Groups[1].Value);
 
-    private static bool IsValid(IReadOnlyList<ControllerPort>? ports) =>
+    public static bool IsValid(IReadOnlyList<ControllerPort>? ports) => HasLayout(ports) && ports!.All(port => port.Bindings.Values.All(inputs => inputs.All(IsKnown)));
+
+    private static bool HasLayout(IReadOnlyList<ControllerPort>? ports) =>
         ports?.Count == PortCount && ports.All(port => ControlsInput.IsValid(port)
             && port.Bindings.All(entry => Layout.Any(item => item.Button == entry.Key) && entry.Value.Count <= InputLimit));
 
     public static Controls Load(string data)
     {
         var saved = Read<ControllerPort[]>(ControlsFile(data));
-        if (!IsValid(saved) || !saved!.All(port => port.Bindings.Values.All(inputs => inputs.All(IsKnown)))) return new(Defaults, Defaults);
+        if (!IsValid(saved)) return new(Defaults, Defaults);
         return new([.. saved!.Select(port => port with
         {
             Bindings = Layout.ToDictionary(item => item.Button, item => port.Bindings.TryGetValue(item.Button, out var inputs) ? inputs : []),
         })], Defaults);
     }
 
-    public static void Save(string data, IReadOnlyList<ControllerPort> ports)
+    public static void Check(IReadOnlyList<ControllerPort> ports)
     {
-        if (!IsValid(ports)) throw new ArgumentException("Configuração de controles inválida.");
+        if (!HasLayout(ports)) throw new ArgumentException("Configuração de controles inválida.");
         if (!ports.All(port => port.Bindings.Values.All(inputs => inputs.All(IsKnown))))
             throw new ArgumentException("Este botão não pode ser usado no ares. Escolha outro.");
+    }
+
+    public static void Save(string data, IReadOnlyList<ControllerPort> ports)
+    {
+        Check(ports);
         Directory.CreateDirectory(Path.GetDirectoryName(ControlsFile(data)));
         Files.WriteAtomic(ControlsFile(data), JsonSerializer.Serialize(ports));
     }
@@ -82,7 +89,7 @@ internal static class AresControls
         return controllers;
     }
 
-    public static IReadOnlyDictionary<string, string> Settings(string data, IReadOnlyList<Controller> connected)
+    public static IReadOnlyDictionary<string, string> Settings(string data, IReadOnlyList<Controller> connected, IReadOnlyList<ControllerPort> ports)
     {
         var controllers = Remember(data, connected);
         string? Translate(string input)
@@ -92,9 +99,8 @@ internal static class AresControls
             return controller is not null && controller.Inputs.TryGetValue(input.Substring("SDL-0/".Length), out var value) ? controller.Id + "/" + value : null;
         }
 
-        var ports = Load(data).Ports;
         return Enumerable.Range(0, PortCount).SelectMany(port => Layout.Select(item => (Key: $"VirtualPad{port + 1}/{item.Setting}",
-            Value: ports[port].Connected ? string.Join(";", ports[port].Bindings[item.Button].Select(Translate).Where(value => value is not null)) : "")))
+            Value: ports[port].Connected ? string.Join(";", (ports[port].Bindings.TryGetValue(item.Button, out var inputs) ? inputs : []).Select(Translate).Where(value => value is not null)) : "")))
             .ToDictionary(item => item.Key, item => item.Value);
     }
 }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { ControllerPort } from '../src/domain/controls';
 import { controlButtons } from '../src/domain/controls';
-import { assign, inputLabel, keyInput, onDevice, padInputs, physicalKeyInput, repeatedInputs } from '../src/presentation/renderer/integration/controlInput';
+import { assign, inputLabel, keyInput, onDevice, padInputs, physicalKeyInput, playStationModel, repeatedInputs, withoutDevice } from '../src/presentation/renderer/integration/controlInput';
 
 const pad = (values: Record<number, number> = {}, axes = [0, 0, 0, 0], mapping = 'standard') => ({
   mapping, axes, buttons: Array.from({ length: 17 }, (_, button) => ({ value: values[button] ?? 0, pressed: (values[button] ?? 0) > 0 })),
@@ -51,6 +51,17 @@ test('o PS3 usa um dispositivo por jogador', () => {
   assert.deepEqual(onDevice(second, 'Keyboard', [pad, keyboard]).bindings.Cross, ['Keyboard/X']);
   assert.deepEqual(onDevice(keyboard, 'SDL-2', [pad, keyboard]).bindings.Cross, ['SDL-2/FaceSouth']);
   assert.equal(inputLabel('SDL-0/Back & SDL-0/Start'), 'Select + Start');
+});
+
+test('o PS3 reconhece os controles de PlayStation', () => {
+  assert.deepEqual(['DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)', 'Wireless Controller (Vendor: 054C Product: 09CC)', 'Xbox 360 Controller (XInput STANDARD GAMEPAD)'].map(playStationModel),
+    ['DualSense', 'DualShock4', undefined]);
+  const pad = { ...port({ Cross: ['SDL-0/FaceSouth'], PS: ['SDL-0/Back & SDL-0/Start'] }), device: 'SDL-0' };
+  const sony = onDevice(pad, 'DualSense-0', [pad]);
+  assert.deepEqual([sony.device, sony.bindings.Cross, sony.bindings.PS], ['DualSense-0', ['DualSense-0/FaceSouth'], ['DualSense-0/Back & DualSense-0/Start']]);
+  assert.deepEqual(assign(sony, 'Cross', 'pad', 'SDL-1/FaceEast').bindings.Cross, ['DualSense-0/FaceEast']);
+  assert.deepEqual(['DualSense-0/FaceSouth', 'DualShock4-1/Back & DualShock4-1/Start'].map(inputLabel), ['A / ✕', 'Select + Start']);
+  assert.equal(withoutDevice('DualSense-0/Back & DualSense-0/Start'), withoutDevice('SDL-2/Back & SDL-2/Start'));
 });
 
 test('o Super Nintendo usa a posição da tecla', () => {

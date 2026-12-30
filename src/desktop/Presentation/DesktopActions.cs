@@ -64,16 +64,13 @@ internal sealed class DesktopActions
         {
             var console = ControlsConsole(args);
             var settings = state.Settings;
-            return await Task.Run(() => console switch
-            {
-                Platforms.Ps2 => Pcsx2Controls.Load(userData),
-                Platforms.Ps3 => Rpcs3Controls.Load(Ps3Folder(settings)),
-                _ => AresControls.Load(userData),
-            });
+            var gameId = ControlsGame(args, 1, console);
+            var folder = console == Platforms.Ps3 ? Ps3Folder(settings) : "";
+            return await Task.Run(() => GameControls.Load(userData, console, folder, gameId));
         };
         On("saveControls", SaveControls);
-        On("openPs3FirmwarePage", _ => shell.OpenPage(Ps3FirmwarePage));
         On("installPs3Firmware", _ => InstallPs3Firmware());
+        On("openPs3FirmwarePage", _ => shell.OpenPage(Ps3FirmwarePage));
         On("addDirectory", args => AddDirectory(Text(args, 0)));
         On("removeDirectory", args => RemoveDirectory(Text(args, 0), Text(args, 1)));
         On("choosePcExecutable", args => ChoosePcExecutable(Text(args, 0)));
@@ -181,6 +178,23 @@ internal sealed class DesktopActions
         return Rpcs3.Folder(settings, userData, bundled);
     }
 
+    private async Task InstallPs3Firmware()
+    {
+        if (sessions.Active) throw new InvalidOperationException("Encerre a sessão atual para instalar o firmware.");
+        var settings = state.Settings;
+        BundledEmulator? bundled = null;
+        if (!settings.UsesBundled(Platforms.Ps3, state.Bundled) || emulators?.TryGetValue(Platforms.Ps3, out bundled) != true)
+            throw new InvalidOperationException("Esta instalação usa o RPCS3 integrado. No seu, abra File → Install Firmware.");
+        if (window.PickFile("Selecionar o firmware do PS3", null, "Firmware do PS3", ["pup"]) is not { } file) return;
+        // The session keeps the game and the installation from using the same files.
+        await sessions.Reserve(() => Task.Run(() =>
+        {
+            var folder = Rpcs3.Folder(settings, userData, true);
+            return Rpcs3.InstallFirmware(Rpcs3.Prepare(userData, folder, true, bundled!), folder, file);
+        }));
+        await library.Refresh();
+    }
+
     private async Task SetGeneral(JsonElement args)
     {
         var console = Text(args, 0);
@@ -208,21 +222,11 @@ internal sealed class DesktopActions
     private static string ControlsConsole(JsonElement args) =>
         Text(args, 0) is Platforms.Ps2 or Platforms.Ps3 or Platforms.Snes ? Text(args, 0)! : throw new ArgumentException("Console inválido.");
 
-    private async Task InstallPs3Firmware()
+    // Without a game, the controls are the general ones of the console.
+    private string? ControlsGame(JsonElement args, int index, string console)
     {
-        if (sessions.Active) throw new InvalidOperationException("Encerre a sessão atual para instalar o firmware.");
-        var settings = state.Settings;
-        BundledEmulator? bundled = null;
-        if (!settings.UsesBundled(Platforms.Ps3, state.Bundled) || emulators?.TryGetValue(Platforms.Ps3, out bundled) != true)
-            throw new InvalidOperationException("Esta instalação usa o RPCS3 integrado. No seu, abra File → Install Firmware.");
-        if (window.PickFile("Selecionar o firmware do PS3", null, "Firmware do PS3", ["pup"]) is not { } file) return;
-        // The session keeps the game and the installation from using the same files.
-        await sessions.Reserve(() => Task.Run(() =>
-        {
-            var folder = Rpcs3.Folder(settings, userData, true);
-            return Rpcs3.InstallFirmware(Rpcs3.Prepare(userData, folder, true, bundled!), folder, file);
-        }));
-        await library.Refresh();
+        if (Text(args, index) is not { } id) return null;
+        return FindGame(id) is { } game && game.Console == console ? id : throw new ArgumentException(MissingGame);
     }
 
     private Task SaveControls(JsonElement args)
@@ -231,13 +235,10 @@ internal sealed class DesktopActions
         if (sessions.Active) throw new InvalidOperationException("Encerre a sessão atual para alterar os controles.");
         var console = ControlsConsole(args);
         var settings = state.Settings;
-        var ports = (args.GetArrayLength() > 1 ? args[1].Deserialize<ControllerPort[]>(Fields) : null) ?? [];
-        return Task.Run(() =>
-        {
-            if (console == Platforms.Ps2) Pcsx2Controls.Save(userData, ports);
-            else if (console == Platforms.Ps3) Rpcs3Controls.Save(Ps3Folder(settings), ports);
-            else AresControls.Save(userData, ports);
-        });
+        var ports = args.GetArrayLength() > 1 && args[1].ValueKind == JsonValueKind.Array ? args[1].Deserialize<ControllerPort[]>(Fields) : null;
+        var gameId = ControlsGame(args, 2, console);
+        var folder = console == Platforms.Ps3 ? Ps3Folder(settings) : "";
+        return Task.Run(() => GameControls.Save(userData, console, folder, gameId, ports));
     }
 
     private async Task SetStartMode(string? mode)

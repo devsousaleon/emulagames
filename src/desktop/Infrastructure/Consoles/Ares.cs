@@ -36,7 +36,8 @@ internal static class Ares
             // EmulaGames chooses the size of the window and tells ares when the game has the focus.
             ["Video/AdaptiveSizing"] = "false", ["Input/Driver"] = "SDL", ["Input/Defocus"] = "Block",
         };
-        foreach (var item in AresControls.Settings(data, SdlControllers.Connected(Paths.Directory(program)))) overrides[item.Key] = item.Value;
+        foreach (var item in AresControls.Settings(data, SdlControllers.Connected(Paths.Directory(program)),
+            GameControls.ForAres(data, gamePath is null ? null : Paths.GameId(Platforms.Snes, gamePath)))) overrides[item.Key] = item.Value;
         // ares returns to the values of its own file when it closes.
         foreach (var item in GeneralOptions.Wanted(Platforms.Snes, settings.Choices(Platforms.Snes))) overrides[item.Key] = item.Value;
         foreach (var item in HotkeyOptions.ForAres(settings, Files.ReadOptional(file, Files.Utf8) ?? "")) overrides[item.Key] = item.Value;

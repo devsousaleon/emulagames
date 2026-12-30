@@ -68,7 +68,7 @@ export const inputKind = (input: string): InputKind => input.startsWith('Keyboar
 
 export function inputLabel(input: string): string {
   if (input.includes(' & ')) return input.split(' & ').map(inputLabel).join(' + ');
-  const [, device, number, name] = /^(SDL|Keyboard)(?:-(\d+))?\/([^&]+)$/.exec(input) ?? [];
+  const [, device, number, name] = /^(SDL|DualSense|DualShock4|Keyboard)(?:-(\d+))?\/([^&]+)$/.exec(input) ?? [];
   // Other devices can only be chosen in the emulator, so their inputs appear as they are.
   if (!name) return input.replace(/^Other\//, '');
   if (device === 'Keyboard') {
@@ -76,24 +76,34 @@ export function inputLabel(input: string): string {
     return (name.startsWith('Numpad') ? 'Num ' : '') + (keyLabels[key] ?? key);
   }
   const label = padLabels[name];
-  return label ? label + (number === '0' ? '' : ' (controle ' + (Number(number) + 1) + ')') : input;
+  return label ? label + (number === '0' || device !== 'SDL' ? '' : ' (controle ' + (Number(number) + 1) + ')') : input;
 }
 
 // The keyboard and the controller are changed separately, so assigning one keeps the other.
 export function assign(port: ControllerPort, button: ControlButton, kind: InputKind, input: string | null): ControllerPort {
   const others = port.device ? [] : (port.bindings[button] ?? []).filter(item => inputKind(item) !== kind);
   // Any controller can be used to choose the button of the one that belongs to the player.
-  if (input && kind === 'pad' && port.device) input = input.replace(/^SDL-\d+/, port.device);
+  if (input && kind === 'pad' && port.device) input = input.replace(padDevice, port.device);
   const inputs = !input ? others : kind === 'pad' ? [input, ...others] : [...others, input];
   return { ...port, bindings: { ...port.bindings, [button]: inputs } };
 }
 
-const isPad = (device: string) => device.startsWith('SDL-');
+// RPCS3 supports the PlayStation controllers by their model. The others follow the format of the Xbox controller.
+const padDevice = /\b(?:SDL|DualSense|DualShock4)-\d+/g;
+const isPad = (device: string) => device.search(padDevice) === 0;
+
+/** The name of the button without the controller, because any one shows which button is which. */
+export const withoutDevice = (input: string) => input.replace(padDevice, '');
+
+const playStationModels: Record<string, 'DualSense' | 'DualShock4'> = { '0ce6': 'DualSense', '0df2': 'DualSense', '05c4': 'DualShock4', '09cc': 'DualShock4', '0ba0': 'DualShock4' };
+
+/** The browser tells the manufacturer and the model in the name, such as "Vendor: 054c Product: 0ce6". */
+export const playStationModel = (id: string) => playStationModels[/vendor: 054c product: ([0-9a-f]{4})/i.exec(id)?.[1]?.toLowerCase() ?? ''];
 
 /** Changing between controllers keeps the buttons. A different kind of device starts with its default ones. */
 export function onDevice(port: ControllerPort, device: string, defaults: ControllerPort[]): ControllerPort {
   const source = port.device && isPad(port.device) && isPad(device) ? port : defaults.find(item => isPad(item.device ?? '') === isPad(device)) ?? port;
-  const bindings = Object.fromEntries(Object.entries(source.bindings).map(([button, inputs]) => [button, inputs.map(input => input.replace(/SDL-\d+/g, device))]));
+  const bindings = Object.fromEntries(Object.entries(source.bindings).map(([button, inputs]) => [button, inputs.map(input => input.replace(padDevice, device))]));
   return { ...port, device, bindings };
 }
 

@@ -67,6 +67,21 @@ public sealed class Pcsx2ControlsTests : IDisposable
         Assert.DoesNotContain("SDL-0/SmallMotor", Ini);
     }
 
+    [Fact]
+    public void Zona_morta_e_forca_da_vibracao()
+    {
+        folder.Write(@"pcsx2\inis\PCSX2.ini", "[Pad1]\nCross = SDL-0/FaceSouth\nLargeMotor = SDL-0/LargeMotor\nDeadzone = 0.153\nLargeMotorScale = 0.8\nAxisScale = 1.33\n");
+        var ports = Pcsx2Controls.Load(folder.Path).Ports;
+        Assert.Equal((15, 100), (ports[0].DeadZone, ports[0].VibrationStrength));
+        Pcsx2Controls.Save(folder.Path, ports);
+        Assert.Contains("Deadzone = 0.153\r\n", Ini);
+        Assert.Contains("LargeMotorScale = 0.8\r\n", Ini);
+        Pcsx2Controls.Save(folder.Path, [ports[0] with { DeadZone = 25, VibrationStrength = 50 }, ports[1]]);
+        Assert.Contains("Deadzone = 0.25\r\nLargeMotorScale = 0.50\r\nSmallMotorScale = 0.50\r\nAxisScale = 1.33\r\n", Ini);
+        Assert.DoesNotContain("0.153", Ini);
+        Assert.Equal((25, 50), (Pcsx2Controls.Load(folder.Path).Ports[0].DeadZone, Pcsx2Controls.Load(folder.Path).Ports[0].VibrationStrength));
+    }
+
     [Theory]
     [InlineData("Cross", "Keyboard/K\r\n[UI]")]
     [InlineData("Cross", "")]

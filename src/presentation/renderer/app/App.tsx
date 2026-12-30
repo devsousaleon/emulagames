@@ -23,7 +23,6 @@ import { alpha } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useEffect, useRef, useState } from 'react';
 import { controlsConsoles } from '../../../domain/controls';
-import type { ControlsConsole } from '../../../domain/controls';
 import { systems } from '../../../domain/games';
 import type { ConsoleId, LibraryGame, PlatformId } from '../../../domain/games';
 import type { LaunchMode, Session } from '../../../domain/session';
@@ -32,6 +31,7 @@ import { CommandPalette } from '../components/CommandPalette';
 import type { PaletteAction } from '../components/CommandPalette';
 import { GameDetails } from '../components/GameDetails';
 import { ControlsDialog } from '../components/ControlsDialog';
+import type { ControlsTarget } from '../components/ControlsDialog';
 import { KeyHint } from '../components/Marks';
 import { PageTransition } from '../components/PageTransition';
 import { Sidebar } from '../components/Sidebar';
@@ -58,7 +58,7 @@ export function App({ appearance }: { appearance: Appearance }) {
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [detailsId, setDetailsId] = useState<string | null>(null);
   const [palette, setPalette] = useState(false);
-  const [controls, setControls] = useState<ControlsConsole | null>(null);
+  const [controls, setControls] = useState<ControlsTarget | null>(null);
   const [tv, setTv] = useState(false);
   const [updateDismissed, setUpdateDismissed] = useState(false);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sidebar-collapsed') === 'true');
@@ -148,7 +148,7 @@ export function App({ appearance }: { appearance: Appearance }) {
     { id: 'go-settings', label: 'Abrir Configurações', icon: SettingsOutlined, keywords: 'bios pastas emuladores aparência cor', run: openSettings },
     ...controlsConsoles.map(console => ({
       id: console + '-controls', label: 'Configurar controles do ' + platformNames[console], icon: SportsEsportsOutlined,
-      keywords: console + ' botões teclado joystick', disabled: !desktop, run: () => setControls(console),
+      keywords: console + ' botões teclado joystick', disabled: !desktop, run: () => setControls({ console }),
     })),
     { id: 'mode', label: modeLabel, icon: ModeIcon, keywords: 'tema aparência cor', run: toggleMode },
     { id: 'tv', label: 'Entrar no Modo TV', icon: TvOutlined, keywords: 'controle sofá tela cheia', disabled: !!state.session, run: () => setTv(true) },
@@ -217,15 +217,15 @@ export function App({ appearance }: { appearance: Appearance }) {
             favoritesOnly={favoritesOnly} setFavoritesOnly={setFavoritesOnly} disabled={disabled}
             pcDisabled={!desktop || busy} openSettings={openSettings} choose={choose} play={play} openDetails={openDetails}/>}
           {page === 'settings' && <SettingsPage state={state} ready={ready} busy={busy} run={run} desktop={desktop}
-            reviewPcGames={() => goToLibrary('pc')} openControls={setControls} appearance={appearance}/>}
+            reviewPcGames={() => goToLibrary('pc')} openControls={console => setControls({ console })} appearance={appearance}/>}
           {inSession && state.session && desktop && <SessionPage session={state.session} busy={busy} run={run} refreshButton={refreshButton} desktop={desktop}/>}
         </PageTransition>
       </Box>
     </Box>
     {details && !inSession && <GameDetails game={details} state={state} disabled={disabled} pcDisabled={!desktop || busy}
       close={() => setDetailsId(null)} play={play} toggleFavorite={toggleFavorite} showInFolder={showInFolder}
-      choosePcExecutable={choosePcExecutable}/>}
-    {controls && desktop && !inSession && <ControlsDialog console={controls} desktop={desktop} locked={!!state.session} close={() => setControls(null)}/>}
+      choosePcExecutable={choosePcExecutable} openControls={desktop && setControls}/>}
+    {controls && desktop && !inSession && <ControlsDialog {...controls} desktop={desktop} locked={!!state.session} close={() => setControls(null)}/>}
     {palette && !inSession && <CommandPalette state={state} disabled={disabled} actions={actions}
       close={() => setPalette(false)} play={play} openDetails={openDetails}/>}
   </Box>;

@@ -1,6 +1,7 @@
 import Close from '@mui/icons-material/Close';
 import FolderOutlined from '@mui/icons-material/FolderOutlined';
 import PlayArrow from '@mui/icons-material/PlayArrow';
+import SportsEsportsOutlined from '@mui/icons-material/SportsEsportsOutlined';
 import Star from '@mui/icons-material/Star';
 import StarBorder from '@mui/icons-material/StarBorder';
 import Alert from '@mui/material/Alert';
@@ -14,12 +15,13 @@ import { alpha } from '@mui/material/styles';
 import type { LibraryGame } from '../../../domain/games';
 import type { Snapshot } from '../../../shared/desktop-api';
 import { duration, emulatorOf, gameDetail, isFavorite, platformNames, relativeTime, unavailableReason } from '../app/games';
+import type { ControlsTarget } from './ControlsDialog';
 import { GameCover } from './GameCover';
 
-export function GameDetails({ game, state, disabled, pcDisabled, close, play, toggleFavorite, showInFolder, choosePcExecutable }: {
+export function GameDetails({ game, state, disabled, pcDisabled, close, play, toggleFavorite, showInFolder, choosePcExecutable, openControls }: {
   game: LibraryGame; state: Snapshot; disabled: boolean; pcDisabled: boolean; close: () => void;
   play: (game: LibraryGame) => void; toggleFavorite?: (game: LibraryGame) => void;
-  showInFolder?: (game: LibraryGame) => void; choosePcExecutable: (id: string) => void;
+  showInFolder?: (game: LibraryGame) => void; choosePcExecutable: (id: string) => void; openControls?: (target: ControlsTarget) => void;
 }) {
   const favorite = isFavorite(state, game);
   const stats = state.settings.playStats[game.id];
@@ -50,7 +52,7 @@ export function GameDetails({ game, state, disabled, pcDisabled, close, play, to
         <IconButton aria-label="Fechar" onClick={close}><Close/></IconButton>
       </Box>
     </Box>
-    <Box sx={{ display: 'grid', gap: 2.25, px: 3.5, pb: 3.5 }}>
+    <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 2.25, px: 3.5, pb: 3.5 }}>
       <div>
         <Chip size="small" label={platformNames[game.console] + ' · ' + emulatorOf(game.console)} sx={theme => ({
           bgcolor: theme.palette.tones[game.console].background, color: theme.palette.tones[game.console].text,
@@ -75,6 +77,9 @@ export function GameDetails({ game, state, disabled, pcDisabled, close, play, to
           }}>{path ? <bdi dir="ltr">{value}</bdi> : value}</Box>
         </Box>)}
       </Box>
+      {game.console !== 'pc' && openControls && <Button startIcon={<SportsEsportsOutlined/>} onClick={() => openControls({ console: game.console, game })} sx={{ justifySelf: 'start' }}>
+        Controles deste jogo
+      </Button>}
       {showInFolder && <Button startIcon={<FolderOutlined/>} onClick={() => showInFolder(game)} sx={{ justifySelf: 'start' }}>
         Mostrar no Explorador
       </Button>}

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { inputKind, isSupported, padInputs } from './controlInput';
+import { inputKind, isSupported, padInputs, playStationModel } from './controlInput';
 import type { InputKind, keyInput } from './controlInput';
 
 // Tells which inputs are pressed. While capturing, delivers the next one of the requested kind.
 export function useInputs(capture: InputKind | null, readKey: typeof keyInput, onInput: (input: string | null) => void) {
   const [pressed, setPressed] = useState<readonly string[]>([]);
   const [unsupported, setUnsupported] = useState(false);
+  const [playStation, setPlayStation] = useState<ReturnType<typeof playStationModel>>();
   const handler = useRef(onInput);
   handler.current = onInput;
 
@@ -25,6 +26,7 @@ export function useInputs(capture: InputKind | null, readKey: typeof keyInput, o
         shown = all.join();
         setPressed(all);
       }
+      setPlayStation(pads.map(pad => pad ? playStationModel(pad.id) : undefined).find(Boolean));
       setUnsupported(pads.some(pad => pad && !isSupported(pad)));
       if (next && capture === 'pad') handler.current(next);
       frame = requestAnimationFrame(poll);
@@ -56,5 +58,5 @@ export function useInputs(capture: InputKind | null, readKey: typeof keyInput, o
       window.removeEventListener('blur', release);
     };
   }, [capture, readKey]);
-  return { pressed, unsupported };
+  return { pressed, unsupported, playStation };
 }

@@ -11,7 +11,7 @@ public sealed class AresControlsTests : IDisposable
 
     private static Controller Pad(string id) => new(id, new Dictionary<string, string> { ["FaceEast"] = "3/1", ["-LeftY"] = "0/1/Lo", ["DPadUp"] = "1/1/Lo" });
 
-    private string Value(string key, params Controller[] connected) => AresControls.Settings(folder.Path, connected)["VirtualPad" + key];
+    private string Value(string key, params Controller[] connected) => AresControls.Settings(folder.Path, connected, AresControls.Load(folder.Path).Ports)["VirtualPad" + key];
 
     private static ControllerPort With(ControllerPort port, string button, params string[] inputs) => port with
     {
