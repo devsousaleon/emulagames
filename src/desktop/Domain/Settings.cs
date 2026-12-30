@@ -36,6 +36,32 @@ internal sealed record GeneralChoices
     };
 }
 
+// The same keyboard shortcuts for all the consoles. Without a key, the shortcut does not exist.
+internal sealed record Hotkeys
+{
+    // EmulaGames uses F11 for the fullscreen.
+    private static readonly string[] Keys = [.. Enumerable.Range(1, 10).Select(number => "F" + number), "F12"];
+
+    // While it is off, each emulator keeps its own shortcuts.
+    public bool Enabled { get; init; }
+    public string? SaveState { get; init; } = "F2";
+    public string? LoadState { get; init; } = "F4";
+    public string? Pause { get; init; } = "F6";
+    public string? Restart { get; init; }
+    public string? Screenshot { get; init; } = "F12";
+    public string? Mute { get; init; } = "F8";
+    public string? VolumeDown { get; init; } = "F9";
+    public string? VolumeUp { get; init; } = "F10";
+
+    public IReadOnlyList<string?> Values() => [SaveState, LoadState, Pause, Restart, Screenshot, Mute, VolumeDown, VolumeUp];
+
+    public bool IsValid()
+    {
+        var used = Values().Where(key => key is not null).ToList();
+        return used.All(key => Keys.Contains(key)) && used.Distinct().Count() == used.Count;
+    }
+}
+
 internal sealed record Settings
 {
     public string StartMode { get; init; } = StartModes.Desktop;
@@ -52,6 +78,7 @@ internal sealed record Settings
     public IReadOnlyDictionary<string, string> GameDisplayModes { get; init; } = new Dictionary<string, string>();
     public GeneralChoices General { get; init; } = new();
     public IReadOnlyDictionary<string, GeneralChoices> ConsoleGeneral { get; init; } = new Dictionary<string, GeneralChoices>();
+    public Hotkeys Hotkeys { get; init; } = new();
     public IReadOnlyList<string> Favorites { get; init; } = [];
     public IReadOnlyDictionary<string, PlayRecord> PlayStats { get; init; } = new Dictionary<string, PlayRecord>();
 

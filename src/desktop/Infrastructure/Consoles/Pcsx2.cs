@@ -22,26 +22,31 @@ internal static class Pcsx2
             .Where(path => Paths.IsAbsolute(path) && Directory.Exists(path))];
     }
 
+    // PCSX2 repeats the option for each of its values, which are separated by lines here.
     internal static string? GetSetting(string ini, string section, string key)
     {
         var lines = Regex.Split(ini, @"\r?\n");
         return lines.SkipWhile(line => line.Trim() != "[" + section + "]").Skip(1).TakeWhile(line => !Regex.IsMatch(line, @"^\[.*\]\s*\z"))
-            .Where(line => line.Contains('=') && line.Split('=')[0].Trim() == key).Select(line => line.Substring(line.IndexOf('=') + 1).Trim()).FirstOrDefault();
+            .Where(line => line.Contains('=') && line.Split('=')[0].Trim() == key).Select(line => line.Substring(line.IndexOf('=') + 1).Trim())
+            .Aggregate((string?)null, (all, value) => all is null ? value : all + "\n" + value);
     }
 
-    internal static string SetSetting(string ini, string section, string key, string value)
+    internal static string SetSetting(string ini, string section, string key, string? value)
     {
-        var row = key + " = " + value;
+        string[] rows = value is null ? [] : [.. value.Split('\n').Select(item => key + " = " + item)];
         var lines = Regex.Split(ini, @"\r?\n").ToList();
         var start = lines.FindIndex(line => line.Trim() == "[" + section + "]");
-        if (start == -1) lines.AddRange(["[" + section + "]", row, ""]);
+        if (start == -1)
+        {
+            if (rows.Length > 0) lines.AddRange(["[" + section + "]", .. rows, ""]);
+        }
         else
         {
             var end = lines.FindIndex(start + 1, line => Regex.IsMatch(line, @"^\[.*\]\s*\z"));
             if (end == -1) end = lines.Count;
-            var index = lines.FindIndex(start + 1, end - start - 1, line => line.Split('=')[0].Trim() == key);
-            if (index == -1) lines.Insert(start + 1, row);
-            else lines[index] = row;
+            var found = Enumerable.Range(start + 1, end - start - 1).Where(index => lines[index].Split('=')[0].Trim() == key).ToList();
+            foreach (var index in Enumerable.Reverse(found)) lines.RemoveAt(index);
+            lines.InsertRange(found.Count > 0 ? found[0] : start + 1, rows);
         }
         return string.Join("\r\n", lines);
     }
@@ -149,6 +154,7 @@ internal static class Pcsx2
                 ini = SetSetting(ini, section, name, change.Value);
             }
         });
+        ini = HotkeyOptions.ApplyIni(data, Platforms.Ps2, "", settings, ini);
         Files.WriteAtomic(iniPath, ini);
         return installation;
     }

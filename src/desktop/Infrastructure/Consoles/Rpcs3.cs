@@ -82,6 +82,16 @@ internal static class Rpcs3
         });
     }
 
+    public static void ApplyHotkeys(string data, string folder, Settings settings)
+    {
+        var preferences = Path.Combine(folder, "GuiConfigs", "CurrentSettings.ini");
+        var ini = Files.ReadOptional(preferences, Files.Utf8) ?? "";
+        var changed = HotkeyOptions.ApplyIni(data, Platforms.Ps3, folder, settings, ini);
+        if (changed == ini) return;
+        Directory.CreateDirectory(Path.GetDirectoryName(preferences));
+        Files.WriteAtomic(preferences, changed);
+    }
+
     private static Dictionary<string, string> ReadMapping(string? contents)
     {
         var entries = new Dictionary<string, string>();

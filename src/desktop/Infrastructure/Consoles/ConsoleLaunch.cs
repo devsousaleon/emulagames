@@ -40,6 +40,7 @@ internal static class ConsoleLaunch
             var folder = Rpcs3.Folder(settings, data, bundled is not null);
             if (bundled is not null) installation = Rpcs3.Prepare(data, folder, gamePath is not null, bundled);
             Rpcs3.ApplyGeneral(data, folder, settings);
+            Rpcs3.ApplyHotkeys(data, folder, settings);
             Rpcs3.SyncGames(data, folder, ConsoleCatalog.Scan(settings, Platforms.Ps3, folder));
             if (gamePath is not null) arguments = ["--no-gui", gamePath];
         }

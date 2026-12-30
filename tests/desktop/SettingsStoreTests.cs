@@ -27,7 +27,7 @@ public sealed class SettingsStoreTests : IDisposable
     {
         var changed = Store.Load().Settings with
         {
-            StartMode = StartModes.Tv, Ps3External = true, General = new() { Volume = 70, Muted = true, Resolution = 200, TextureFilter = 16, ShowFps = true },
+            StartMode = StartModes.Tv, Ps3External = true, Hotkeys = new() { Enabled = true, SaveState = null, Restart = "F1" }, General = new() { Volume = 70, Muted = true, Resolution = 200, TextureFilter = 16, ShowFps = true },
             ConsoleGeneral = new Dictionary<string, GeneralChoices> { [Platforms.Snes] = new() { Stretch = false } }, Favorites = [A], PlayStats = new Dictionary<string, PlayRecord> { [A] = new(5, 60) },
             PcExecutables = new Dictionary<string, string> { [A] = @"C:\Ação\jogo.exe" },
             GameDisplayModes = new Dictionary<string, string> { [A] = "fit" },
@@ -43,7 +43,7 @@ public sealed class SettingsStoreTests : IDisposable
             {"ps2Executable":"D:\\Emu\\pcsx2-qt.exe","ps3Executable":"relativo.exe","ps2BiosFile":"..\\fora.bin",
              "gameDirectories":{"ps2":["D:\\Jogos","relativa",7],"snes":["D:\\A","D:\\B"],"pc":"texto"},
              "pcExecutables":{"ID":"D:\\j.exe","curto":"D:\\j.exe"},"gameDisplayModes":{"ID":"outro"},
-             "general":{"volume":900,"muted":"sim","vsync":true,"resolution":123,"textureFilter":8,"showFps":1},"consoleGeneral":{"ps3":{"volume":20},"pc":{"volume":10},"snes":4},
+             "general":{"volume":900,"muted":"sim","vsync":true,"resolution":123,"textureFilter":8,"showFps":1},"hotkeys":{"enabled":true,"saveState":"F11"},"consoleGeneral":{"ps3":{"volume":20},"pc":{"volume":10},"snes":4},
              "favorites":["ID","ID","x",null],"startMode":"outro","playStats":{"ID":{"lastPlayed":1767000000000,"seconds":59.5}}}
             """.Replace("ID", A));
         var (settings, notice) = Store.Load();
@@ -58,6 +58,7 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal([A], settings.PcExecutables.Keys);
         Assert.Empty(settings.GameDisplayModes);
         Assert.Equal(new GeneralChoices { Vsync = true, TextureFilter = 8 }, settings.General);
+        Assert.Equal(new Hotkeys(), settings.Hotkeys);
         Assert.Equal(new GeneralChoices { Volume = 20 }, settings.ConsoleGeneral[Platforms.Ps3]);
         Assert.False(settings.ConsoleGeneral.ContainsKey(Platforms.Pc));
         Assert.Equal([A], settings.Favorites);

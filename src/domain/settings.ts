@@ -28,6 +28,26 @@ export interface GeneralChoices {
 
 export const noChoices: GeneralChoices = { volume: null, muted: null, stretch: null, vsync: null, resolution: null, textureFilter: null, showFps: null };
 
+export const hotkeyActions = ['saveState', 'loadState', 'pause', 'restart', 'screenshot', 'mute', 'volumeDown', 'volumeUp'] as const;
+export type HotkeyAction = typeof hotkeyActions[number];
+
+/** EmulaGames uses F11 for the fullscreen. */
+export const hotkeyKeys = ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F12'] as const;
+
+/** While it is off, each emulator keeps its own shortcuts. */
+export type Hotkeys = Record<HotkeyAction, string | null> & { enabled: boolean };
+
+export const defaultHotkeys: Hotkeys = {
+  enabled: false, saveState: 'F2', loadState: 'F4', pause: 'F6', restart: null, screenshot: 'F12', mute: 'F8', volumeDown: 'F9', volumeUp: 'F10',
+};
+
+/** A key belongs to a single action, so the one that had it loses it. */
+export function withHotkey(hotkeys: Hotkeys, action: HotkeyAction, key: string | null): Hotkeys {
+  const changed = { ...hotkeys, [action]: key };
+  for (const other of hotkeyActions) if (key && other !== action && changed[other] === key) changed[other] = null;
+  return changed;
+}
+
 export interface Settings {
   startMode: StartMode;
   ps2Executable: string;
@@ -41,6 +61,7 @@ export interface Settings {
   gameDisplayModes: Record<string, DisplayMode>;
   general: GeneralChoices;
   consoleGeneral: Partial<Record<ConsoleId, GeneralChoices>>;
+  hotkeys: Hotkeys;
   favorites: string[];
   playStats: Record<string, PlayRecord>;
 }

@@ -36,6 +36,7 @@ import type { DesktopApi, Snapshot } from '../../../shared/desktop-api';
 import { platformHealth, platformNames, emulatorOf, usesBundled } from '../app/games';
 import type { CheckStatus, Fix } from '../app/games';
 import { GeneralCard } from '../components/GeneralCard';
+import { HotkeysCard } from '../components/HotkeysCard';
 import { PlatformMark, StatusDot } from '../components/Marks';
 import type { Run } from '../integration/useDesktopState';
 import { accents } from '../theme/appearance';
@@ -183,6 +184,7 @@ export function SettingsPage({ state, ready, busy, run, desktop, reviewPcGames, 
         onClick={() => openControls(console)}>{platformNames[console]}</Button>)}
     </Card>
     <GeneralCard settings={state.settings} disabled={disabled} run={run} desktop={desktop}/>
+    <HotkeysCard hotkeys={state.settings.hotkeys} disabled={disabled} run={run} desktop={desktop}/>
     <UpdateCard state={state} disabled={disabled} run={run} desktop={desktop}/>
     <Card component="section" aria-labelledby="setup-title" sx={{ display: 'flex', alignItems: 'center', gap: 3, mb: 2, px: 3, py: 2.5 }}>
       <Box role="img" aria-label={done + ' de ' + checks.length + ' itens prontos'} sx={{ position: 'relative', display: 'grid', placeItems: 'center', flex: 'none' }}>

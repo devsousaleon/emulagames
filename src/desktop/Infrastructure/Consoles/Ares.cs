@@ -39,6 +39,7 @@ internal static class Ares
         foreach (var item in AresControls.Settings(data, SdlControllers.Connected(Paths.Directory(program)))) overrides[item.Key] = item.Value;
         // ares returns to the values of its own file when it closes.
         foreach (var item in GeneralOptions.Wanted(Platforms.Snes, settings.Choices(Platforms.Snes))) overrides[item.Key] = item.Value;
+        foreach (var item in HotkeyOptions.ForAres(settings, Files.ReadOptional(file, Files.Utf8) ?? "")) overrides[item.Key] = item.Value;
 
         string[] arguments = ["--settings-file", file, .. overrides.SelectMany(item => new[] { "--setting", item.Key + "=" + item.Value })];
         if (gamePath is not null)

@@ -1,4 +1,4 @@
-import { noChoices } from '../src/domain/settings';
+import { defaultHotkeys, noChoices } from '../src/domain/settings';
 import type { Settings } from '../src/domain/settings';
 import type { Snapshot } from '../src/shared/desktop-api';
 
@@ -8,7 +8,7 @@ export function makeState(): Snapshot {
   const settings: Settings = {
     startMode: 'desktop', ps2Executable: '', ps2External: false, ps2BiosDirectory: '', ps2BiosFile: '', ps3Executable: '', ps3External: false,
     gameDirectories: { ps2: [], ps3: [], snes: [], pc: [] },
-    pcExecutables: {}, gameDisplayModes: {}, general: noChoices, consoleGeneral: {}, favorites: [], playStats: {},
+    pcExecutables: {}, gameDisplayModes: {}, general: noChoices, consoleGeneral: {}, hotkeys: defaultHotkeys, favorites: [], playStats: {},
   };
   return {
     settings, bios: [], games: [], installed: { ps2: false, ps3: false, snes: false }, bundled: {},

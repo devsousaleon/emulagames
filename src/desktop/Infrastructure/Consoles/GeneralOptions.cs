@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Json;
 using System.Text.RegularExpressions;
 using EmulaGames.Domain;
 
@@ -8,22 +7,13 @@ namespace EmulaGames.Infrastructure.Consoles;
 // Writes the choices that are common to the consoles with the names and the values of each emulator.
 internal static class GeneralOptions
 {
-    // The section and the name of each option, with the value that the emulator uses when its file does not have it.
-    private static readonly Dictionary<string, (string Volume, string? Muted, string Stretch, string Vsync, Dictionary<string, string> Defaults)> Names = new()
+    // The section and the name of each option.
+    private static readonly Dictionary<string, (string Volume, string? Muted, string Stretch, string Vsync)> Names = new()
     {
-        [Platforms.Ps2] = ("SPU2/Output/StandardVolume", "SPU2/Output/OutputMuted", "EmuCore/GS/AspectRatio", "EmuCore/GS/VsyncEnable", new()
-        {
-            ["SPU2/Output/StandardVolume"] = "100", ["SPU2/Output/OutputMuted"] = "false", ["EmuCore/GS/AspectRatio"] = "Auto 4:3/3:2", ["EmuCore/GS/VsyncEnable"] = "false",
-            ["EmuCore/GS/upscale_multiplier"] = "1", ["EmuCore/GS/MaxAnisotropy"] = "0", ["EmuCore/GS/OsdShowFPS"] = "false",
-        }),
+        [Platforms.Ps2] = ("SPU2/Output/StandardVolume", "SPU2/Output/OutputMuted", "EmuCore/GS/AspectRatio", "EmuCore/GS/VsyncEnable"),
         // RPCS3 has no option to start without sound, so the volume does it.
-        [Platforms.Ps3] = ("Audio/Master Volume", null, "Video/Stretch To Display Area", "Video/VSync Mode", new()
-        {
-            ["Audio/Master Volume"] = "100", ["Video/Stretch To Display Area"] = "false", ["Video/VSync Mode"] = "Disabled",
-            ["Video/Resolution Scale"] = "100", ["Video/Anisotropic Filter Override"] = "0",
-            ["Video/Performance Overlay/Enabled"] = "false", ["Video/Performance Overlay/Detail level"] = "Medium",
-        }),
-        [Platforms.Snes] = ("Audio/Volume", "Audio/Mute", "Video/Output", "Video/Blocking", []),
+        [Platforms.Ps3] = ("Audio/Master Volume", null, "Video/Stretch To Display Area", "Video/VSync Mode"),
+        [Platforms.Snes] = ("Audio/Volume", "Audio/Mute", "Video/Output", "Video/Blocking"),
     };
 
     internal static Dictionary<string, string> Wanted(string console, GeneralChoices choices)
@@ -62,33 +52,9 @@ internal static class GeneralOptions
         return wanted;
     }
 
-    // Remembers the values that the emulator had, which return when the user gives up a choice.
-    public static void Apply(string data, string console, string installation, Settings settings, Func<string, string?> read, Action<IReadOnlyDictionary<string, string>> write)
-    {
-        var file = Path.Combine(data, "general-originals.json");
-        var saved = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, string>>>(Files.ReadOptional(file, Files.Utf8) ?? "{}")!;
-        var key = console + "|" + installation.ToLowerInvariant();
-        var originals = saved.TryGetValue(key, out var known) ? known : [];
-        var changes = Wanted(console, settings.Choices(console));
-        var added = changes.Keys.Where(name => !originals.ContainsKey(name)).ToList();
-        var restored = originals.Keys.Where(name => !changes.ContainsKey(name)).ToList();
-        foreach (var name in added) originals[name] = read(name) ?? Names[console].Defaults[name];
-        foreach (var name in restored) changes[name] = originals[name];
-        if (changes.Count == 0) return;
-
-        // An interruption before the write leaves the original values known.
-        if (added.Count > 0) Save();
-        write(changes);
-        foreach (var name in restored) originals.Remove(name);
-        if (restored.Count > 0) Save();
-
-        void Save()
-        {
-            saved[key] = originals;
-            Directory.CreateDirectory(data);
-            Files.WriteAtomic(file, JsonSerializer.Serialize(saved));
-        }
-    }
+    public static void Apply(string data, string console, string installation, Settings settings, Func<string, string?> read, Action<IReadOnlyDictionary<string, string?>> write) =>
+        OriginalValues.Apply(Path.Combine(data, "general-originals.json"), console + "|" + installation.ToLowerInvariant(),
+            _ => Wanted(console, settings.Choices(console)).ToDictionary(item => item.Key, item => (string?)item.Value), read, write);
 
     public static (string Section, string Name) Split(string option)
     {
@@ -121,7 +87,7 @@ internal static class GeneralOptions
         return found < path.Length ? null : lines[index].Substring(lines[index].IndexOf(':') + 1).Trim();
     }
 
-    public static string SetYaml(string contents, string option, string value)
+    public static string SetYaml(string contents, string option, string? value)
     {
         var path = option.Split('/');
         var (lines, index, found) = Find(contents, path);
@@ -129,6 +95,13 @@ internal static class GeneralOptions
         {
             found--;
             lines.RemoveAt(index);
+        }
+        if (value is null)
+        {
+            // A level that became empty goes too.
+            for (; found > 0 && index > 0 && lines[index - 1] == new string(' ', (found - 1) * 2) + path[found - 1] + ":"
+                && (index == lines.Count || !lines[index].StartsWith(new string(' ', found * 2), StringComparison.Ordinal)); found--) lines.RemoveAt(--index);
+            return string.Join("\n", lines);
         }
         lines.InsertRange(index, path.Skip(found).Select((name, offset) =>
             new string(' ', (found + offset) * 2) + name + ":" + (found + offset == path.Length - 1 ? " " + value : "")));

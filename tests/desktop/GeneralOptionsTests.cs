@@ -67,6 +67,8 @@ public sealed class GeneralOptionsTests : IDisposable
         Assert.Equal("false", GeneralOptions.GetYaml(yaml, option));
         Assert.Equal(yaml.Replace("Enabled: false", "Enabled: true"), GeneralOptions.SetYaml(yaml, option, "true"));
         Assert.Null(GeneralOptions.GetYaml(yaml, "Video/Enabled"));
+        Assert.Equal(yaml.Replace("    Enabled: false\n", ""), GeneralOptions.SetYaml(yaml, option, null));
+        Assert.Equal("Video:\n  Vulkan: x\n", GeneralOptions.SetYaml("Video:\n  Performance Overlay:\n    Enabled: true\n  Vulkan: x\n", option, null));
         Assert.Equal("Video:\n  Performance Overlay:\n    Enabled: true\n  Vulkan:\n    Enabled: yes\n",
             GeneralOptions.SetYaml("Video:\n  Vulkan:\n    Enabled: yes\n", option, "true"));
         Assert.Equal("Video:\n  Performance Overlay:\n    Enabled: true\n", GeneralOptions.SetYaml("", option, "true"));
@@ -95,7 +97,7 @@ public sealed class GeneralOptionsTests : IDisposable
         Assert.Contains("  Master Volume: 80\n", File.ReadAllText(config));
         Apply(new());
         changed = File.ReadAllText(config);
-        Assert.Equal(original, changed.Replace("  Stretch To Display Area: false\n", ""));
+        Assert.Equal(original, changed);
 
         // What the user changes in the emulator after that stays.
         File.WriteAllText(config, original.Replace("45", "60"));
@@ -108,6 +110,8 @@ public sealed class GeneralOptionsTests : IDisposable
     {
         Rpcs3.ApplyGeneral(folder["dados"], folder["novo"], new Settings { General = new() { Volume = 50, Vsync = false } });
         Assert.Equal("Video:\n  VSync Mode: Disabled\nAudio:\n  Master Volume: 50\n", File.ReadAllText(folder["novo", "config", "config.yml"]));
+        Rpcs3.ApplyGeneral(folder["dados"], folder["novo"], new Settings());
+        Assert.Equal("", File.ReadAllText(folder["novo", "config", "config.yml"]).Trim());
     }
 
     [Fact]

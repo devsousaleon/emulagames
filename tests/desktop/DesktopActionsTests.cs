@@ -150,6 +150,15 @@ public sealed class DesktopActionsTests : IDisposable
     }
 
     [Fact]
+    public async Task Os_atalhos_sao_salvos_sem_teclas_repetidas()
+    {
+        await InvokeDuringWrite("setHotkeys", new { enabled = true, saveState = "F1", restart = (string?)null });
+        Assert.Equal(new Hotkeys { Enabled = true, SaveState = "F1" }, state.Settings.Hotkeys);
+        await Assert.ThrowsAsync<ArgumentException>(() => Invoke("setHotkeys", new { enabled = true, saveState = "F4" }));
+        await Assert.ThrowsAsync<ArgumentException>(() => Invoke("setHotkeys", new { enabled = true, saveState = "F11" }));
+    }
+
+    [Fact]
     public async Task Trocar_a_BIOS_o_emulador_e_as_pastas_preserva_gravacoes_pendentes()
     {
         state.Bios = [new("x.bin", "X")];

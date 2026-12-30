@@ -86,6 +86,7 @@ internal sealed class SettingsStore(string settingsFile, string home, string doc
             General = Choices(saved, "general"),
             ConsoleGeneral = saved.TryGetProperty("consoleGeneral", out var own) && own.ValueKind == JsonValueKind.Object
                 ? Platforms.Consoles.Where(id => own.TryGetProperty(id, out _)).ToDictionary(id => id, id => Choices(own, id)) : defaults.ConsoleGeneral,
+            Hotkeys = Hotkeys(saved),
             Favorites = [.. Strings(saved, "favorites").Where(IsGameId).Distinct()],
             PlayStats = Members(saved, "playStats")
                 .Select(entry => (entry.Key, Record: Record(entry.Value)))
@@ -101,6 +102,16 @@ internal sealed class SettingsStore(string settingsFile, string home, string doc
             }
         }
         return settings;
+    }
+
+    private static Hotkeys Hotkeys(JsonElement saved)
+    {
+        try
+        {
+            if (saved.TryGetProperty("hotkeys", out var value) && value.Deserialize<Hotkeys>(Format) is { } hotkeys && hotkeys.IsValid()) return hotkeys;
+        }
+        catch (JsonException) { }
+        return new();
     }
 
     private static GeneralChoices Choices(JsonElement parent, string key)
