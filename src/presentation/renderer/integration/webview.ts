@@ -48,7 +48,7 @@ export function connectWebView(webview: WebView): DesktopApi {
     openSourcePage: console => call('openSourcePage', console),
     controls: (console, gameId) => call('controls', console, gameId),
     saveControls: (console, ports, gameId) => call('saveControls', console, ports, gameId),
-    setGeneral: (console, choices) => call('setGeneral', console, choices),
+    setGeneral: (console, choices, gameId) => call('setGeneral', console, choices, gameId),
     setHotkeys: hotkeys => call('setHotkeys', hotkeys),
     setBios: file => call('setBios', file),
     installPs3Firmware: () => call('installPs3Firmware'),

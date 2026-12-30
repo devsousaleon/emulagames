@@ -31,8 +31,8 @@ export interface DesktopApi {
   controls(console: ControlsConsole, gameId?: string): Promise<Controls>;
   /** Without ports, the game returns to the general controls. */
   saveControls(console: ControlsConsole, ports: ControllerPort[] | null, gameId?: string): Promise<void>;
-  /** Without a console, the choices are for all of them. */
-  setGeneral(console: ConsoleId | null, choices: GeneralChoices): Promise<void>;
+  /** Without a console, the choices are for all of them. With a game, they are only for it. */
+  setGeneral(console: ConsoleId | null, choices: GeneralChoices, gameId?: string): Promise<void>;
   setHotkeys(hotkeys: Hotkeys): Promise<void>;
   setBios(file: string): Promise<void>;
   /** Asks for the file and only ends when the firmware is ready. */

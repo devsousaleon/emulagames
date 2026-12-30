@@ -112,11 +112,11 @@ internal static class Rpcs3
         return Directory.Exists(cache) && Directory.EnumerateFiles(cache, "spu-*.dat", SearchOption.AllDirectories).Any();
     }
 
-    public static void ApplyGeneral(string data, string folder, Settings settings)
+    public static void ApplyGeneral(string data, string folder, GeneralChoices choices)
     {
         var file = Path.Combine(folder, "config", "config.yml");
         var contents = Files.ReadOptional(file, Files.Utf8) ?? "";
-        GeneralOptions.Apply(data, Platforms.Ps3, folder, settings, option => GeneralOptions.GetYaml(contents, option), changes =>
+        GeneralOptions.Apply(data, Platforms.Ps3, folder, choices, option => GeneralOptions.GetYaml(contents, option), changes =>
         {
             var changed = changes.Aggregate(contents, (text, change) => GeneralOptions.SetYaml(text, change.Key, change.Value));
             if (changed == contents) return;

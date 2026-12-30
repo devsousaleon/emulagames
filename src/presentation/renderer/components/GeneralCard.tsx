@@ -10,7 +10,7 @@ import type { Run } from '../integration/useDesktopState';
 type Option = { value: number | boolean; label: string };
 
 const volumes = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 125, 150, 200];
-const rows: { key: keyof GeneralChoices; label: string; detail: string; options: Option[]; except?: ConsoleId; separate?: ConsoleId }[] = [
+export const generalRows: { key: keyof GeneralChoices; label: string; detail: string; options: Option[]; except?: ConsoleId; console?: ConsoleId; separate?: ConsoleId }[] = [
   { key: 'volume', label: 'Volume', detail: 'Acima de 100%, o som pode distorcer.', options: volumes.map(value => ({ value, label: value + '%' })) },
   { key: 'muted', label: 'Som ao abrir', detail: 'Escolha se o jogo começa mudo.', options: [{ value: false, label: 'Com som' }, { value: true, label: 'Sem som' }] },
   { key: 'stretch', label: 'Formato da imagem', detail: 'Preencher pode deformar a imagem.', options: [{ value: false, label: 'Proporção normal' }, { value: true, label: 'Preencher' }] },
@@ -50,7 +50,7 @@ export function GeneralCard({ settings, disabled, run, desktop }: { settings: Se
       <Box component="table" sx={{ width: '100%', minWidth: 780, borderCollapse: 'collapse', '& th, & td': { py: 1, pr: 1.25, textAlign: 'left', borderTop: 1, borderColor: 'divider' }, '& thead th, & thead td': { border: 0, fontSize: 12 } }}>
         <thead><tr><td/>{columns.map(({ name }) => <th key={name} scope="col">{name}</th>)}</tr></thead>
         <tbody>
-          {rows.map(({ key, label, detail, options, except, separate }) => <tr key={key}>
+          {generalRows.map(({ key, label, detail, options, except, separate }) => <tr key={key}>
             <Box component="th" scope="row" sx={{ width: '26%' }}>
               <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{label}</Typography>
               <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 400 }}>{detail}</Typography>
@@ -75,7 +75,7 @@ export function GeneralCard({ settings, disabled, run, desktop }: { settings: Se
       </Box>
     </Box>
     <Typography variant="caption" component="p" sx={{ mt: 1, color: 'text.secondary' }}>
-      Um jogo de PS2 ou PS3 com configuração própria no emulador continua com a dele.
+      Para mudar só um jogo, abra os detalhes dele na biblioteca. Um jogo com configuração própria no PCSX2 ou no RPCS3 continua com a dele.
     </Typography>
   </Card>;
 }

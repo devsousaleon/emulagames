@@ -86,6 +86,7 @@ internal sealed class SettingsStore(string settingsFile, string home, string doc
             General = Choices(saved, "general"),
             ConsoleGeneral = saved.TryGetProperty("consoleGeneral", out var own) && own.ValueKind == JsonValueKind.Object
                 ? Platforms.Consoles.Where(id => own.TryGetProperty(id, out _)).ToDictionary(id => id, id => Choices(own, id)) : defaults.ConsoleGeneral,
+            GameGeneral = Members(saved, "gameGeneral").Keys.ToDictionary(id => id, id => Choices(saved.GetProperty("gameGeneral"), id)),
             Hotkeys = Hotkeys(saved),
             Favorites = [.. Strings(saved, "favorites").Where(IsGameId).Distinct()],
             PlayStats = Members(saved, "playStats")

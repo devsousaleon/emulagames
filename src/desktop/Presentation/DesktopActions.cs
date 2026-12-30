@@ -64,7 +64,7 @@ internal sealed class DesktopActions
         {
             var console = ControlsConsole(args);
             var settings = state.Settings;
-            var gameId = ControlsGame(args, 1, console);
+            var gameId = GameOf(args, 1, console);
             var folder = console == Platforms.Ps3 ? Ps3Folder(settings) : "";
             return await Task.Run(() => GameControls.Load(userData, console, folder, gameId));
         };
@@ -200,7 +200,8 @@ internal sealed class DesktopActions
         var console = Text(args, 0);
         var choices = args.GetArrayLength() > 1 && args[1].ValueKind == JsonValueKind.Object ? args[1].Deserialize<GeneralChoices>(Fields) : null;
         if (choices is null || choices != choices.Valid() || (console is not null && !Platforms.Consoles.Contains(console))) throw new ArgumentException("Configuração inválida.");
-        await library.SaveSettings(settings => settings.WithGeneral(console, choices));
+        var gameId = console is null ? null : GameOf(args, 2, console);
+        await library.SaveSettings(settings => settings.WithGeneral(console, choices, gameId));
         publish();
     }
 
@@ -222,8 +223,8 @@ internal sealed class DesktopActions
     private static string ControlsConsole(JsonElement args) =>
         Text(args, 0) is Platforms.Ps2 or Platforms.Ps3 or Platforms.Snes ? Text(args, 0)! : throw new ArgumentException("Console inválido.");
 
-    // Without a game, the controls are the general ones of the console.
-    private string? ControlsGame(JsonElement args, int index, string console)
+    // Without a game, the choices are the ones of the console.
+    private string? GameOf(JsonElement args, int index, string console)
     {
         if (Text(args, index) is not { } id) return null;
         return FindGame(id) is { } game && game.Console == console ? id : throw new ArgumentException(MissingGame);
@@ -236,7 +237,7 @@ internal sealed class DesktopActions
         var console = ControlsConsole(args);
         var settings = state.Settings;
         var ports = args.GetArrayLength() > 1 && args[1].ValueKind == JsonValueKind.Array ? args[1].Deserialize<ControllerPort[]>(Fields) : null;
-        var gameId = ControlsGame(args, 2, console);
+        var gameId = GameOf(args, 2, console);
         var folder = console == Platforms.Ps3 ? Ps3Folder(settings) : "";
         return Task.Run(() => GameControls.Save(userData, console, folder, gameId, ports));
     }

@@ -24,12 +24,13 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import { useEffect, useRef, useState } from 'react';
 import { controlsConsoles } from '../../../domain/controls';
 import { systems } from '../../../domain/games';
-import type { ConsoleId, LibraryGame, PlatformId } from '../../../domain/games';
+import type { ConsoleId, Game, LibraryGame, PlatformId } from '../../../domain/games';
 import type { LaunchMode, Session } from '../../../domain/session';
 import { AnimatedBackground } from '../components/AnimatedBackground';
 import { CommandPalette } from '../components/CommandPalette';
 import type { PaletteAction } from '../components/CommandPalette';
 import { GameDetails } from '../components/GameDetails';
+import { GameQualityDialog } from '../components/GameQualityDialog';
 import { ControlsDialog } from '../components/ControlsDialog';
 import type { ControlsTarget } from '../components/ControlsDialog';
 import { KeyHint } from '../components/Marks';
@@ -59,6 +60,7 @@ export function App({ appearance }: { appearance: Appearance }) {
   const [detailsId, setDetailsId] = useState<string | null>(null);
   const [palette, setPalette] = useState(false);
   const [controls, setControls] = useState<ControlsTarget | null>(null);
+  const [quality, setQuality] = useState<Game | null>(null);
   const [tv, setTv] = useState(false);
   const [updateDismissed, setUpdateDismissed] = useState(false);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sidebar-collapsed') === 'true');
@@ -95,13 +97,13 @@ export function App({ appearance }: { appearance: Appearance }) {
     if (startMode === 'tv') setTv(true);
   }, [ready, startMode]);
   // Chromium only reveals a controller after one of its buttons is pressed.
-  useGamepad(!!desktop && startMode === 'auto' && !tv && !controls && !state.session, () => {
+  useGamepad(!!desktop && startMode === 'auto' && !tv && !controls && !quality && !state.session, () => {
     setPalette(false);
     setTv(true);
   });
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && page !== 'session' && !tvActive && !controls) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && page !== 'session' && !tvActive && !controls && !quality) {
         event.preventDefault();
         setDetailsId(null);
         setPalette(value => !value);
@@ -109,7 +111,7 @@ export function App({ appearance }: { appearance: Appearance }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [page, tvActive, controls]);
+  }, [page, tvActive, controls, quality]);
 
   const refreshButton = desktop && <Button variant="outlined" color="inherit" startIcon={<Refresh/>} disabled={busy || refreshing} aria-busy={refreshing}
     title="Atualizar a biblioteca e a detecção dos emuladores" onClick={refresh}>{refreshing ? 'Atualizando…' : 'Atualizar'}</Button>;
@@ -224,7 +226,8 @@ export function App({ appearance }: { appearance: Appearance }) {
     </Box>
     {details && !inSession && <GameDetails game={details} state={state} disabled={disabled} pcDisabled={!desktop || busy}
       close={() => setDetailsId(null)} play={play} toggleFavorite={toggleFavorite} showInFolder={showInFolder}
-      choosePcExecutable={choosePcExecutable} openControls={desktop && setControls}/>}
+      choosePcExecutable={choosePcExecutable} openControls={desktop && setControls} openQuality={desktop && setQuality}/>}
+    {quality && desktop && !inSession && <GameQualityDialog game={quality} settings={state.settings} disabled={disabled} run={run} desktop={desktop} close={() => setQuality(null)}/>}
     {controls && desktop && !inSession && <ControlsDialog {...controls} desktop={desktop} locked={!!state.session} close={() => setControls(null)}/>}
     {palette && !inSession && <CommandPalette state={state} disabled={disabled} actions={actions}
       close={() => setPalette(false)} play={play} openDetails={openDetails}/>}

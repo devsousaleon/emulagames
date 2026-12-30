@@ -2,6 +2,7 @@ import Close from '@mui/icons-material/Close';
 import FolderOutlined from '@mui/icons-material/FolderOutlined';
 import PlayArrow from '@mui/icons-material/PlayArrow';
 import SportsEsportsOutlined from '@mui/icons-material/SportsEsportsOutlined';
+import TuneOutlined from '@mui/icons-material/TuneOutlined';
 import Star from '@mui/icons-material/Star';
 import StarBorder from '@mui/icons-material/StarBorder';
 import Alert from '@mui/material/Alert';
@@ -12,16 +13,17 @@ import Drawer from '@mui/material/Drawer';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
 import { alpha } from '@mui/material/styles';
-import type { LibraryGame } from '../../../domain/games';
+import type { Game, LibraryGame } from '../../../domain/games';
 import type { Snapshot } from '../../../shared/desktop-api';
 import { duration, emulatorOf, gameDetail, isFavorite, platformNames, relativeTime, unavailableReason } from '../app/games';
 import type { ControlsTarget } from './ControlsDialog';
 import { GameCover } from './GameCover';
 
-export function GameDetails({ game, state, disabled, pcDisabled, close, play, toggleFavorite, showInFolder, choosePcExecutable, openControls }: {
+export function GameDetails({ game, state, disabled, pcDisabled, close, play, toggleFavorite, showInFolder, choosePcExecutable, openControls, openQuality }: {
   game: LibraryGame; state: Snapshot; disabled: boolean; pcDisabled: boolean; close: () => void;
   play: (game: LibraryGame) => void; toggleFavorite?: (game: LibraryGame) => void;
   showInFolder?: (game: LibraryGame) => void; choosePcExecutable: (id: string) => void; openControls?: (target: ControlsTarget) => void;
+  openQuality?: (game: Game) => void;
 }) {
   const favorite = isFavorite(state, game);
   const stats = state.settings.playStats[game.id];
@@ -79,6 +81,9 @@ export function GameDetails({ game, state, disabled, pcDisabled, close, play, to
       </Box>
       {game.console !== 'pc' && openControls && <Button startIcon={<SportsEsportsOutlined/>} onClick={() => openControls({ console: game.console, game })} sx={{ justifySelf: 'start' }}>
         Controles deste jogo
+      </Button>}
+      {game.console !== 'pc' && openQuality && <Button startIcon={<TuneOutlined/>} onClick={() => openQuality(game)} sx={{ justifySelf: 'start' }}>
+        Imagem e som deste jogo
       </Button>}
       {showInFolder && <Button startIcon={<FolderOutlined/>} onClick={() => showInFolder(game)} sx={{ justifySelf: 'start' }}>
         Mostrar no Explorador

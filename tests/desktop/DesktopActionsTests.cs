@@ -169,6 +169,11 @@ public sealed class DesktopActionsTests : IDisposable
         await Assert.ThrowsAsync<ArgumentException>(() => Invoke("setGeneral", null, new { volume = 201 }));
         await Assert.ThrowsAsync<ArgumentException>(() => Invoke("setGeneral", null, new { resolution = 1000 }));
         await Assert.ThrowsAsync<ArgumentException>(() => Invoke("setGeneral", "ps2"));
+
+        state.Games = [new ConsoleGame { Id = A, Console = Platforms.Ps3, Name = "Jogo", Path = @"C:\Jogo.iso", Format = "iso" }];
+        await InvokeDuringWrite("setGeneral", "ps3", new { resolution = 150 }, A);
+        Assert.Equal(new GeneralChoices { Resolution = 150 }, state.Settings.GameGeneral[A]);
+        await Assert.ThrowsAsync<ArgumentException>(() => Invoke("setGeneral", "ps2", new { resolution = 150 }, A));
     }
 
     [Fact]

@@ -30,6 +30,14 @@ export interface GeneralChoices {
 
 export const noChoices: GeneralChoices = { volume: null, muted: null, stretch: null, vsync: null, pauseUnfocused: null, resolution: null, textureFilter: null, showFps: null, sharpen: null };
 
+/** What a game uses when it has no choice of its own. */
+export function consoleChoices(settings: Settings, console: ConsoleId): GeneralChoices {
+  const own = settings.consoleGeneral[console] ?? noChoices;
+  // Only an own choice changes the texture filter of the PS3.
+  const general = console === 'ps3' ? { ...settings.general, textureFilter: null } : settings.general;
+  return Object.fromEntries(Object.keys(noChoices).map(key => [key, own[key as keyof GeneralChoices] ?? general[key as keyof GeneralChoices]])) as unknown as GeneralChoices;
+}
+
 /** The smallest resolution that fills the height of the screen, among the ones that a common video card supports. PS2 games draw 448 lines, and PS3 ones, 720. */
 export function recommendedQuality(console: 'ps2' | 'ps3', screenHeight: number): Partial<GeneralChoices> {
   const [lines, options] = console === 'ps2' ? [448, [200, 300, 400]] : [720, [100, 150, 200]];
@@ -71,6 +79,7 @@ export interface Settings {
   gameDisplayModes: Record<string, DisplayMode>;
   general: GeneralChoices;
   consoleGeneral: Partial<Record<ConsoleId, GeneralChoices>>;
+  gameGeneral: Record<string, GeneralChoices>;
   hotkeys: Hotkeys;
   favorites: string[];
   playStats: Record<string, PlayRecord>;

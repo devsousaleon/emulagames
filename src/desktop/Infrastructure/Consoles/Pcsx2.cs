@@ -120,7 +120,7 @@ internal static class Pcsx2
         return new(executable, profile);
     }
 
-    public static Installation Prepare(string data, Settings settings, IReadOnlyList<BiosOption> options, bool playing, BundledEmulator? bundled)
+    public static Installation Prepare(string data, Settings settings, GeneralChoices choices, IReadOnlyList<BiosOption> options, bool playing, BundledEmulator? bundled)
     {
         var profile = Path.Combine(data, "pcsx2");
         var biosFolder = Path.Combine(profile, "bios");
@@ -142,7 +142,7 @@ internal static class Pcsx2
 
         var iniPath = Path.Combine(iniFolder, "PCSX2.ini");
         var ini = Configure(Files.ReadOptional(iniPath, Files.Utf8) ?? "", settings, playing);
-        GeneralOptions.Apply(data, Platforms.Ps2, "", settings, option =>
+        GeneralOptions.Apply(data, Platforms.Ps2, "", choices, option =>
         {
             var (section, name) = GeneralOptions.Split(option);
             return GetSetting(ini, section, name);

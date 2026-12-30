@@ -66,9 +66,9 @@ internal static class GeneralOptions
         return wanted;
     }
 
-    public static void Apply(string data, string console, string installation, Settings settings, Func<string, string?> read, Action<IReadOnlyDictionary<string, string?>> write) =>
+    public static void Apply(string data, string console, string installation, GeneralChoices choices, Func<string, string?> read, Action<IReadOnlyDictionary<string, string?>> write) =>
         OriginalValues.Apply(Path.Combine(data, "general-originals.json"), console + "|" + installation.ToLowerInvariant(),
-            _ => Wanted(console, settings.Choices(console)).ToDictionary(item => item.Key, item => (string?)item.Value), read, write);
+            _ => Wanted(console, choices).ToDictionary(item => item.Key, item => (string?)item.Value), read, write);
 
     public static (string Section, string Name) Split(string option)
     {

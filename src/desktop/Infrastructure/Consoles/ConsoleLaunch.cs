@@ -25,6 +25,8 @@ internal static class ConsoleLaunch
             throw new InvalidOperationException("O arquivo do jogo está indisponível. Atualize a biblioteca ou escolha outro arquivo.");
 
         var installation = new Installation(original, Paths.Directory(original));
+        var gameId = gamePath is null ? null : Paths.GameId(console, gamePath);
+        var choices = settings.Choices(console, gameId);
         string[] arguments = [];
         string? notice = null;
         if (console == Platforms.Ps2)
@@ -32,8 +34,8 @@ internal static class ConsoleLaunch
             var bios = Ps2Bios.Discover(settings.Ps2BiosDirectory);
             if (!bios.Any(item => item.File == settings.Ps2BiosFile))
                 throw new InvalidOperationException("Selecione uma BIOS do PS2 em Configurações.");
-            installation = Pcsx2.Prepare(data, settings, bios, mode != LaunchModes.Menu, bundled);
-            GameControls.Apply(data, console, "", gamePath is null ? null : Paths.GameId(console, gamePath));
+            installation = Pcsx2.Prepare(data, settings, choices, bios, mode != LaunchModes.Menu, bundled);
+            GameControls.Apply(data, console, "", gameId);
             // Without its interface, PCSX2 opens a window that only has the image.
             if (mode == LaunchModes.Bios) arguments = ["-nogui", "-nofullscreen", "-bios"];
             else if (gamePath is not null) arguments = ["-nogui", "-nofullscreen", "--", gamePath];
@@ -44,8 +46,8 @@ internal static class ConsoleLaunch
         {
             var folder = Rpcs3.Folder(settings, data, bundled is not null);
             if (bundled is not null) installation = Rpcs3.Prepare(data, folder, gamePath is not null, bundled);
-            Rpcs3.ApplyGeneral(data, folder, settings);
-            GameControls.Apply(data, console, folder, gamePath is null ? null : Paths.GameId(console, gamePath));
+            Rpcs3.ApplyGeneral(data, folder, choices);
+            GameControls.Apply(data, console, folder, gameId);
             Rpcs3.ApplyHotkeys(data, folder, settings);
             Rpcs3.SyncGames(data, folder, ConsoleCatalog.Scan(settings, Platforms.Ps3, folder));
             if (gamePath is not null)
@@ -56,15 +58,15 @@ internal static class ConsoleLaunch
         }
         else
         {
-            (installation, arguments) = Ares.Prepare(data, settings, bundled!, gamePath);
+            (installation, arguments) = Ares.Prepare(data, settings, choices, bundled!, gamePath);
         }
 
         return new()
         {
             Platform = console, Mode = mode, Application = emulator, Installation = installation, Arguments = arguments,
             Label = name ?? (gamePath is not null ? Paths.Stem(gamePath) : mode == LaunchModes.Bios ? "Menu da BIOS" : "Interface do " + emulator),
-            GameId = gamePath is null ? null : Paths.GameId(console, gamePath),
-            PauseUnfocused = settings.Choices(console).PauseUnfocused == true, Notice = notice,
+            GameId = gameId,
+            PauseUnfocused = choices.PauseUnfocused == true, Notice = notice,
         };
     }
 }

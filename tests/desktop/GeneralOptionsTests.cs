@@ -20,6 +20,17 @@ public sealed class GeneralOptionsTests : IDisposable
     }
 
     [Fact]
+    public void Um_jogo_so_troca_o_que_tem_valor_proprio()
+    {
+        var settings = new Settings().WithGeneral(null, new() { Volume = 70, Resolution = 100, TextureFilter = 16 }).WithGeneral(Platforms.Ps3, new() { Resolution = 200 });
+        var changed = settings.WithGeneral(Platforms.Ps3, new() { Resolution = 150, Sharpen = false }, "a");
+        Assert.Equal(new GeneralChoices { Volume = 70, Resolution = 150, Sharpen = false }, changed.Choices(Platforms.Ps3, "a"));
+        Assert.Equal(new GeneralChoices { Volume = 70, Resolution = 200 }, changed.Choices(Platforms.Ps3, "b"));
+        Assert.Equal(changed.Choices(Platforms.Ps3, "b"), changed.Choices(Platforms.Ps3));
+        Assert.Empty(changed.WithGeneral(Platforms.Ps3, new(), "a").GameGeneral);
+    }
+
+    [Fact]
     public void O_filtro_de_texturas_do_PS3_precisa_de_uma_escolha_propria()
     {
         var settings = new Settings().WithGeneral(null, new() { Resolution = 200, TextureFilter = 16 });
@@ -89,7 +100,7 @@ public sealed class GeneralOptionsTests : IDisposable
     {
         const string original = "Core:\n  PPU Threads: 2\nVideo:\n  VSync Mode: Adaptive\n  Vulkan:\n    Adapter: X\nAudio:\n  Master Volume: 45\n  Audio Device: \"@@@default@@@\"\n";
         var config = folder.Write(@"rpcs3\config\config.yml", original);
-        void Apply(GeneralChoices choices) => Rpcs3.ApplyGeneral(folder["dados"], folder["rpcs3"], new Settings { General = choices });
+        void Apply(GeneralChoices choices) => Rpcs3.ApplyGeneral(folder["dados"], folder["rpcs3"], choices);
 
         Apply(new());
         Assert.Equal(original, File.ReadAllText(config));
@@ -118,9 +129,9 @@ public sealed class GeneralOptionsTests : IDisposable
     [Fact]
     public void Um_RPCS3_sem_configuracao_recebe_so_o_que_foi_escolhido()
     {
-        Rpcs3.ApplyGeneral(folder["dados"], folder["novo"], new Settings { General = new() { Volume = 50, Vsync = false } });
+        Rpcs3.ApplyGeneral(folder["dados"], folder["novo"], new() { Volume = 50, Vsync = false });
         Assert.Equal("Video:\n  VSync Mode: Disabled\nAudio:\n  Master Volume: 50\n", File.ReadAllText(folder["novo", "config", "config.yml"]));
-        Rpcs3.ApplyGeneral(folder["dados"], folder["novo"], new Settings());
+        Rpcs3.ApplyGeneral(folder["dados"], folder["novo"], new());
         Assert.Equal("", File.ReadAllText(folder["novo", "config", "config.yml"]).Trim());
     }
 

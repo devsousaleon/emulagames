@@ -29,6 +29,14 @@ internal sealed record GeneralChoices
     public bool? Sharpen { get; init; }
     public bool? ShowFps { get; init; }
 
+    // The choices of another level replace the empty ones.
+    public GeneralChoices Or(GeneralChoices other) => new()
+    {
+        Volume = Volume ?? other.Volume, Muted = Muted ?? other.Muted, Stretch = Stretch ?? other.Stretch, Vsync = Vsync ?? other.Vsync,
+        PauseUnfocused = PauseUnfocused ?? other.PauseUnfocused, Resolution = Resolution ?? other.Resolution, TextureFilter = TextureFilter ?? other.TextureFilter,
+        Sharpen = Sharpen ?? other.Sharpen, ShowFps = ShowFps ?? other.ShowFps,
+    };
+
     // Discards only the values that no emulator accepts.
     public GeneralChoices Valid() => this with
     {
@@ -80,6 +88,7 @@ internal sealed record Settings
     public IReadOnlyDictionary<string, string> GameDisplayModes { get; init; } = new Dictionary<string, string>();
     public GeneralChoices General { get; init; } = new();
     public IReadOnlyDictionary<string, GeneralChoices> ConsoleGeneral { get; init; } = new Dictionary<string, GeneralChoices>();
+    public IReadOnlyDictionary<string, GeneralChoices> GameGeneral { get; init; } = new Dictionary<string, GeneralChoices>();
     public Hotkeys Hotkeys { get; init; } = new();
     public IReadOnlyList<string> Favorites { get; init; } = [];
     public IReadOnlyDictionary<string, PlayRecord> PlayStats { get; init; } = new Dictionary<string, PlayRecord>();
@@ -105,22 +114,24 @@ internal sealed record Settings
         _ => throw new ArgumentException("Console inválido."),
     };
 
-    public GeneralChoices Choices(string console)
+    // Without a game, the choices are the ones of the console.
+    public GeneralChoices Choices(string console, string? gameId = null)
     {
-        var own = ConsoleGeneral.TryGetValue(console, out var saved) ? saved : new();
-        return new()
-        {
-            Volume = own.Volume ?? General.Volume, Muted = own.Muted ?? General.Muted, Stretch = own.Stretch ?? General.Stretch, Vsync = own.Vsync ?? General.Vsync,
-            PauseUnfocused = own.PauseUnfocused ?? General.PauseUnfocused,
-            Resolution = own.Resolution ?? General.Resolution, ShowFps = own.ShowFps ?? General.ShowFps, Sharpen = own.Sharpen ?? General.Sharpen,
-            // RPCS3 forces the filter on textures that do not accept it, and some games get wrong colors. It needs its own choice.
-            TextureFilter = own.TextureFilter ?? (console == Platforms.Ps3 ? null : General.TextureFilter),
-        };
+        var game = gameId is not null && GameGeneral.TryGetValue(gameId, out var saved) ? saved : new();
+        var own = ConsoleGeneral.TryGetValue(console, out saved) ? saved : new();
+        // RPCS3 forces the filter on textures that do not accept it, and some games get wrong colors. It needs its own choice.
+        return game.Or(own).Or(console == Platforms.Ps3 ? General with { TextureFilter = null } : General);
     }
 
     // Without a console, the choices are for all of them.
-    public Settings WithGeneral(string? console, GeneralChoices choices)
+    public Settings WithGeneral(string? console, GeneralChoices choices, string? gameId = null)
     {
+        if (gameId is not null)
+        {
+            var games = GameGeneral.Where(entry => entry.Key != gameId).ToDictionary(entry => entry.Key, entry => entry.Value);
+            if (choices != new GeneralChoices()) games[gameId] = choices;
+            return this with { GameGeneral = games };
+        }
         if (console is null) return this with { General = choices };
         var changed = ConsoleGeneral.ToDictionary(entry => entry.Key, entry => entry.Value);
         changed[console] = choices;
