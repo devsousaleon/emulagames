@@ -27,7 +27,7 @@ public sealed class SettingsStoreTests : IDisposable
     {
         var changed = Store.Load().Settings with
         {
-            Favorites = [A], PlayStats = new Dictionary<string, PlayRecord> { [A] = new(5, 60) },
+            StartMode = StartModes.Tv, Favorites = [A], PlayStats = new Dictionary<string, PlayRecord> { [A] = new(5, 60) },
             PcExecutables = new Dictionary<string, string> { [A] = @"C:\Ação\jogo.exe" },
             GameDisplayModes = new Dictionary<string, string> { [A] = "fit" },
         };
@@ -42,13 +42,14 @@ public sealed class SettingsStoreTests : IDisposable
             {"ps2Executable":"D:\\Emu\\pcsx2-qt.exe","ps3Executable":"relativo.exe","ps2BiosFile":"..\\fora.bin",
              "gameDirectories":{"ps2":["D:\\Jogos","relativa",7],"snes":["D:\\A","D:\\B"],"pc":"texto"},
              "pcExecutables":{"ID":"D:\\j.exe","curto":"D:\\j.exe"},"gameDisplayModes":{"ID":"outro"},
-             "favorites":["ID","ID","x",null],"playStats":{"ID":{"lastPlayed":1767000000000,"seconds":59.5}}}
+             "favorites":["ID","ID","x",null],"startMode":"outro","playStats":{"ID":{"lastPlayed":1767000000000,"seconds":59.5}}}
             """.Replace("ID", A));
         var (settings, notice) = Store.Load();
         Assert.Equal("", notice);
         Assert.Equal(@"D:\Emu\pcsx2-qt.exe", settings.Ps2Executable);
         Assert.EndsWith("rpcs3.exe", settings.Ps3Executable);
         Assert.Equal("scph39001.bin", settings.Ps2BiosFile);
+        Assert.Equal(StartModes.Desktop, settings.StartMode);
         Assert.Equal([@"D:\Jogos"], settings.GameDirectories[Platforms.Ps2]);
         Assert.Equal([@"D:\A"], settings.GameDirectories[Platforms.Snes]);
         Assert.Empty(settings.GameDirectories[Platforms.Pc]);

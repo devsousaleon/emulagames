@@ -4,8 +4,15 @@ internal sealed record BiosOption(string File, string Label);
 
 internal sealed record PlayRecord(long LastPlayed, long Seconds);
 
+internal static class StartModes
+{
+    public const string Desktop = "desktop", Tv = "tv", Auto = "auto";
+    public static readonly IReadOnlyList<string> All = [Desktop, Tv, Auto];
+}
+
 internal sealed record Settings
 {
+    public string StartMode { get; init; } = StartModes.Desktop;
     public string Ps2Executable { get; init; } = "";
     public string Ps2BiosDirectory { get; init; } = "";
     public string Ps2BiosFile { get; init; } = "";
