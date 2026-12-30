@@ -21,6 +21,7 @@ interface SessionWindow {
   maximize(): void;
   unmaximize(): void;
   setFullScreen(fullscreen: boolean): void;
+  focus(): void;
 }
 
 export interface WindowBridge {
@@ -44,6 +45,7 @@ interface RunningSession {
   bridge: WindowBridge | null;
   phase: Session['phase'];
   gameId?: string;
+  fromTv: boolean;
   startedAt: number;
   processEnded: boolean;
   exitNotice: string;
@@ -85,21 +87,25 @@ export function createGameSessions(
   }
 
   function leaveFullscreen() {
+    if (state.session?.tv) state.session = { ...state.session, tv: false };
     if (state.session?.directWindow) {
       setDirectFullscreen(false);
       publish();
-    } else if (window.isFullScreen()) window.setFullScreen(false);
+    }
+    if (window.isFullScreen()) window.setFullScreen(false);
   }
 
   function patchSession(phase: Session['phase'], detail?: string) {
     if (!session || !state.session) return;
     session.phase = phase;
     const windowSize = phase === 'starting' || phase === 'waiting' ? undefined : state.session.windowSize;
-    state.session = { ...state.session, phase, detail, windowSize };
+    // A game detached to its own window no longer belongs to the TV interface.
+    const tv = phase !== 'external' && state.session.tv;
+    state.session = { ...state.session, phase, detail, windowSize, tv };
     if (phase !== 'embedded') {
       if (state.session.directWindow) setDirectFullscreen(false);
-      else if (window.isFullScreen()) window.setFullScreen(false);
-    }
+      if (!tv && window.isFullScreen()) window.setFullScreen(false);
+    } else if (tv) setDirectFullscreen(true);
     publish();
   }
 
@@ -128,11 +134,14 @@ export function createGameSessions(
     tracked.bridge?.close();
     clearTimeout(tracked.closeTimer);
     tracked.released?.();
+    const keepFullscreen = state.session?.tv;
     session = null;
     state.session = null;
     state.notice = notice;
-    if (window.isFullScreen()) window.setFullScreen(false);
+    if (!keepFullscreen && window.isFullScreen()) window.setFullScreen(false);
     publish();
+    // The controller only commands the interface while its window has the focus.
+    if (tracked.fromTv) window.focus();
   }
 
   function handleBridgeLine(tracked: RunningSession, line: string) {
@@ -166,15 +175,16 @@ export function createGameSessions(
     }
   }
 
-  function startSession(plan: LaunchPlan) {
+  function startSession(plan: LaunchPlan, tv: boolean) {
     const { platform, application, label, gameId, directWindow = false } = plan;
     const preferredDisplay = gameId ? state.settings.gameDisplayModes[gameId] : undefined;
     const displayMode = directWindow ? 'native' : preferredDisplay ?? (platform === 'pc' ? 'fit' : 'native');
-    const tracked: RunningSession = { bridge: null, phase: 'starting', gameId, startedAt: Date.now(), processEnded: false, exitNotice: '' };
+    const tracked: RunningSession = { bridge: null, phase: 'starting', gameId, fromTv: tv, startedAt: Date.now(), processEnded: false, exitNotice: '' };
     session = tracked;
+    if (tv && !window.isFullScreen()) window.setFullScreen(true);
     state.session = {
       console: platform, label, phase: 'starting', displayMode, directWindow,
-      maximized: window.isMaximized(), fullscreen: window.isFullScreen(),
+      maximized: window.isMaximized(), fullscreen: !directWindow && window.isFullScreen(), tv,
     };
     state.notice = '';
     publish();
@@ -220,11 +230,11 @@ export function createGameSessions(
     }
   }
 
-  async function launch(prepare: () => Promise<LaunchPlan>) {
+  async function launch(prepare: () => Promise<LaunchPlan>, tv = false) {
     if (session || launching) throw new Error('Encerre a sessão atual para abrir outra.');
     launching = true;
     try {
-      startSession(await prepare());
+      startSession(await prepare(), tv);
     } finally {
       launching = false;
     }
@@ -300,8 +310,17 @@ export function createGameSessions(
   }
 
   function onMinimize() {
-    if (state.session?.directWindow && state.session.fullscreen) leaveFullscreen();
-    else placeViewport();
+    if (state.session?.directWindow && state.session.fullscreen) {
+      setDirectFullscreen(false);
+      publish();
+    } else placeViewport();
+  }
+
+  function onRestore() {
+    if (state.session?.directWindow && state.session.tv && state.session.phase === 'embedded') {
+      setDirectFullscreen(true);
+      publish();
+    } else placeViewport();
   }
 
   function onWindowModeChanged() {
@@ -331,6 +350,6 @@ export function createGameSessions(
   return {
     active: () => launching || session !== null,
     launch, stop, attach, detach: () => sendBridge('detach'), setDisplayMode, windowAction,
-    setViewport, leaveFullscreen, onFocus, onMinimize, onRestore: placeViewport, onWindowModeChanged, releaseForExit,
+    setViewport, leaveFullscreen, onFocus, onMinimize, onRestore, onWindowModeChanged, releaseForExit,
   };
 }

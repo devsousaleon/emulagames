@@ -21,6 +21,7 @@ async function invokeDuringWrite(state: Snapshot, channel: string, ...args: unkn
   const window = { isDestroyed: () => false, webContents: {} };
   registerDesktopHandlers({
     window: window as never, viewUrl: frame.url, state, userData: '', library, sessions: {} as never, updates: {} as never, accessToken: {} as never,
+    shutdownComputer: async () => {},
     getStartup: () => ({ percent: 100, label: '' }), publish() {},
   });
   const pending = library.saveSettings(settings => ({ ...settings, playStats: played }));

@@ -6,7 +6,7 @@ import type { createGameSessions } from '../../application/sessions/game-session
 import type { createAppUpdates } from '../../application/updates/app-updates';
 import { isConsole, isPlatform } from '../../domain/games';
 import type { PcGame } from '../../domain/games';
-import { settingKeys } from '../../domain/settings';
+import { isStartMode, settingKeys } from '../../domain/settings';
 import type { SettingKey } from '../../domain/settings';
 import { isDisplayMode, isMode } from '../../domain/session';
 import type { Viewport } from '../../domain/session';
@@ -24,7 +24,7 @@ const ps3FirmwarePage = 'https://www.playstation.com/pt-br/support/hardware/ps3/
 const updateTokenPage = 'https://github.com/settings/personal-access-tokens/new';
 
 export function registerDesktopHandlers({
-  window, viewUrl, state, userData, library, sessions, updates, accessToken, getStartup, publish,
+  window, viewUrl, state, userData, library, sessions, updates, accessToken, shutdownComputer, getStartup, publish,
 }: {
   window: BrowserWindow;
   viewUrl: string;
@@ -34,6 +34,7 @@ export function registerDesktopHandlers({
   sessions: ReturnType<typeof createGameSessions>;
   updates: ReturnType<typeof createAppUpdates>;
   accessToken: Awaited<ReturnType<typeof createAccessToken>>;
+  shutdownComputer: () => Promise<void>;
   getStartup: () => StartupProgress;
   publish: () => void;
 }) {
@@ -77,6 +78,16 @@ export function registerDesktopHandlers({
     if (typeof file !== 'string' || !state.bios.some(item => item.file === file)) throw new Error('BIOS indisponível.');
     await saveSettings(settings => ({ ...settings, ps2BiosFile: file }));
     publish();
+  });
+  register('set-start-mode', async mode => {
+    if (!isStartMode(mode)) throw new Error('Modo de abertura inválido.');
+    await saveSettings(settings => ({ ...settings, startMode: mode }));
+    publish();
+  });
+  register('quit', () => window.close());
+  register('shutdown-computer', () => {
+    if (sessions.active()) throw new Error('Encerre a sessão atual antes de desligar o computador.');
+    return shutdownComputer();
   });
   register('open-ps3-firmware-page', () => shell.openExternal(ps3FirmwarePage));
   register('add-directory', async id => {
@@ -123,9 +134,9 @@ export function registerDesktopHandlers({
     await saveSettings(settings => ({ ...settings, pcExecutables: { ...settings.pcExecutables, [game.id]: file } }));
     await refresh();
   });
-  register('launch-pc', id => {
+  register('launch-pc', (id, tv) => {
     const game = getPcGame(id);
-    return sessions.launch(() => planPcLaunch(game));
+    return sessions.launch(() => planPcLaunch(game), tv === true);
   });
   register('toggle-favorite', async id => {
     const game = state.games.find(item => item.id === id);
@@ -142,11 +153,11 @@ export function registerDesktopHandlers({
     if (!game) throw new Error('O jogo não consta na biblioteca atual.');
     shell.showItemInFolder(game.console === 'pc' ? game.executable ?? game.path : game.path);
   });
-  register('launch', async (id, mode, gameId) => {
+  register('launch', async (id, mode, gameId, tv) => {
     if (!isConsole(id) || !isMode(mode)) throw new Error('Modo de inicialização inválido.');
     const game = state.games.find(item => item.console === id && item.id === gameId);
     if (mode === 'game' && !game) throw new Error('O jogo não consta na biblioteca atual.');
-    await sessions.launch(() => planConsoleLaunch(state.settings, userData, id, mode, game?.path, game?.name));
+    await sessions.launch(() => planConsoleLaunch(state.settings, userData, id, mode, game?.path, game?.name), tv === true);
   });
   register('choose-game', async (id, directory) => {
     if (!isConsole(id) || typeof directory !== 'boolean' || (id !== 'ps3' && directory)) throw new Error('Escolha inválida.');
@@ -194,6 +205,8 @@ export function registerDesktopHandlers({
     if (typeof active !== 'boolean') throw new Error('Modo de tela inválido.');
     // A running session controls the fullscreen state from its own toolbar.
     if (active && state.session) return;
+    // Startup decides how to reveal the window, and changing a hidden one would show it early.
+    if (!window.isVisible()) return;
     if (window.isFullScreen() !== active) window.setFullScreen(active);
   });
 

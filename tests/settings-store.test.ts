@@ -65,3 +65,13 @@ test('erro de leitura não é tratado como configuração vazia', async context 
   await mkdir(settingsFile);
   await assert.rejects(store.load());
 });
+
+test('o modo de abertura é lido de volta, e um valor desconhecido usa a área de trabalho', async context => {
+  const { settingsFile, store } = await setup(context);
+  const { settings } = await store.load();
+  assert.equal(settings.startMode, 'desktop');
+  await store.save({ ...settings, startMode: 'tv' });
+  assert.equal((await store.load()).settings.startMode, 'tv');
+  await writeFile(settingsFile, '{"startMode":"outro"}');
+  assert.equal((await store.load()).settings.startMode, 'desktop');
+});

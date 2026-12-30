@@ -67,15 +67,29 @@ O EmulaGames guarda a exibição selecionada para cada jogo. Os modos de escala 
 
 ## Modo TV
 
-Abra pelo menu lateral ou pelo botão **Modo TV**. Ele fica suspenso durante um jogo e volta quando a sessão termina.
+Abra pelo menu lateral ou pelo botão **Modo TV**. O jogo abre direto em tela cheia, e o Modo TV volta quando a sessão termina. **F11** sai da tela cheia do jogo e mostra os controles da sessão.
+
+As prateleiras reúnem os jogos recentes, os favoritos, todos os jogos e cada plataforma. Quando falta o emulador ou o executável, o jogo mostra o motivo.
 
 | Ação | Controle | Teclado |
 | --- | --- | --- |
-| Navegar pelos jogos | Direcional ou analógico esquerdo | ← → |
+| Navegar pelos jogos (segure para acelerar) | Direcional ou analógico esquerdo | ← → |
+| Pular para outra letra | LT / RT | A / D |
 | Trocar de prateleira | LB / RB | Q / E ou Page Up / Page Down |
 | Jogar | A | Enter ou Espaço |
 | Favoritar | Y | F |
+| Abrir o menu | Start | M |
 | Sair | B | Esc ou Backspace |
+
+O menu tem busca com teclado na tela, um jogo sorteado em **Surpreenda-me**, atualização da biblioteca, modo claro ou escuro, Configurações, sair do Modo TV, fechar o EmulaGames e desligar o computador.
+
+### Ao abrir o EmulaGames
+
+Em **Configurações → Ao abrir o EmulaGames**, escolha como o programa começa:
+
+- **Área de trabalho** abre na janela comum. É o modo inicial.
+- **Modo TV** abre direto em tela cheia. O botão B abre o menu em vez de sair.
+- **Automático** abre na janela comum e entra no Modo TV quando você aperta um botão do controle.
 
 ## Aparência
 

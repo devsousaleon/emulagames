@@ -34,11 +34,13 @@ import { Sidebar } from '../components/Sidebar';
 import type { NavTarget } from '../components/Sidebar';
 import { desktop } from '../integration/desktop';
 import { useDesktopState } from '../integration/useDesktopState';
+import { useGamepad } from '../integration/useTvInput';
 import { HomePage } from '../pages/HomePage';
 import { LibraryPage } from '../pages/LibraryPage';
 import { LoadingScreen } from '../pages/LoadingScreen';
 import { SessionPage } from '../pages/SessionPage';
 import { SettingsPage } from '../pages/SettingsPage';
+import { TvLaunch } from '../pages/TvLaunch';
 import { TvMode } from '../pages/TvMode';
 import type { Appearance } from '../theme/appearance';
 import { pageTitles } from './navigation';
@@ -58,6 +60,7 @@ export function App({ appearance }: { appearance: Appearance }) {
   const narrow = useMediaQuery('(max-width: 650px)');
   // TV mode is suspended while a game runs and returns when the session ends or fails to start.
   const tvActive = tv && !state.session;
+  const [gameShown, setGameShown] = useState(false);
   const previousSession = useRef<Session | null>(null);
   useEffect(() => {
     if (state.session && !previousSession.current) {
@@ -66,14 +69,30 @@ export function App({ appearance }: { appearance: Appearance }) {
     }
     if (!state.session && previousSession.current) setPage(current => current === 'session' ? 'home' : current);
     previousSession.current = state.session;
+    setGameShown(shown => !!state.session && (shown || state.session.phase === 'embedded'));
   }, [state.session]);
   useEffect(() => localStorage.setItem('sidebar-collapsed', String(collapsed)), [collapsed]);
   useEffect(() => {
-    if (!desktop || !tvActive) return;
-    const api = desktop;
-    api.setTvFullscreen(true).catch(() => {});
-    return () => { api.setTvFullscreen(false).catch(() => {}); };
+    if (desktop && tvActive) desktop.setTvFullscreen(true).catch(() => {});
   }, [tvActive]);
+  useEffect(() => {
+    if (!desktop || !tv) return;
+    const api = desktop;
+    // A game opened from TV mode keeps the screen, so only leaving the mode restores the window.
+    return () => { api.setTvFullscreen(false).catch(() => {}); };
+  }, [tv]);
+  const { startMode } = state.settings;
+  const startApplied = useRef(false);
+  useEffect(() => {
+    if (!desktop || !ready || startApplied.current) return;
+    startApplied.current = true;
+    if (startMode === 'tv') setTv(true);
+  }, [ready, startMode]);
+  // Chromium only reveals a controller after one of its buttons is pressed.
+  useGamepad(!!desktop && startMode === 'auto' && !tv && !state.session, () => {
+    setPalette(false);
+    setTv(true);
+  });
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && page !== 'session' && !tvActive) {
@@ -104,9 +123,10 @@ export function App({ appearance }: { appearance: Appearance }) {
   const launch = (id: ConsoleId, mode: LaunchMode) => run(() => desktop!.launch(id, mode));
   const choose = (id: ConsoleId, directory = false) => run(() => desktop!.chooseGame(id, directory));
   const choosePcExecutable = (id: string) => run(() => desktop!.choosePcExecutable(id));
-  const play = (game: LibraryGame) => run(() => game.console === 'pc'
-    ? desktop!.launchPcGame(game.id)
-    : desktop!.launch(game.console, 'game', game.id));
+  const start = (game: LibraryGame, fromTv: boolean) => run(() => game.console === 'pc'
+    ? desktop!.launchPcGame(game.id, fromTv)
+    : desktop!.launch(game.console, 'game', game.id, fromTv));
+  const play = (game: LibraryGame) => start(game, false);
   const toggleFavorite = desktop && ((game: LibraryGame) => run(() => desktop!.toggleFavorite(game.id)));
   const showInFolder = desktop && ((game: LibraryGame) => run(() => desktop!.showInFolder(game.id)));
   const openDetails = (game: LibraryGame) => setDetailsId(game.id);
@@ -136,7 +156,12 @@ export function App({ appearance }: { appearance: Appearance }) {
 
   if (desktop && startup.percent < 100 && !error) return <LoadingScreen progress={startup} />;
 
-  if (tvActive) return <TvMode state={state} notice={notice} disabled={disabled} play={play} exit={() => setTv(false)} toggleFavorite={toggleFavorite}/>;
+  if (tvActive) return <TvMode state={state} notice={notice} busy={busy} refreshing={refreshing} desktop={desktop} run={run}
+    play={game => start(game, true)} refresh={refresh} exit={() => setTv(false)} openSettings={() => { setTv(false); openSettings(); }}
+    choosePcExecutable={choosePcExecutable} toggleFavorite={toggleFavorite} appearance={appearance}/>;
+  if (desktop && state.session?.tv && state.session.phase !== 'embedded') {
+    return <TvLaunch session={state.session} gameShown={gameShown} notice={notice} busy={busy} run={run} desktop={desktop}/>;
+  }
 
   const inSession = page === 'session';
   const hidden = inSession && state.session?.fullscreen && !state.session.directWindow;

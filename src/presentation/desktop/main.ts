@@ -15,6 +15,7 @@ import { createAccessToken } from '../../infrastructure/updates/access-token';
 import { createPortableUpdates } from '../../infrastructure/updates/portable-updates';
 import { resolveRedirect } from '../../infrastructure/updates/redirect';
 import { createWindowsGameRuntime } from '../../infrastructure/windows/game-runtime';
+import { shutdownComputer } from '../../infrastructure/windows/power';
 import type { Snapshot, StartupProgress } from '../../shared/desktop-api';
 import { registerDesktopHandlers } from './ipc';
 
@@ -74,6 +75,11 @@ async function startApp() {
       spellcheck: false,
     },
   });
+
+  function reveal() {
+    if (state.settings.startMode === 'tv') window.setFullScreen(true);
+    window.show();
+  }
 
   function publish() {
     if (!window.isDestroyed()) window.webContents.send('arcade:snapshot', state);
@@ -136,19 +142,19 @@ async function startApp() {
   app.on('window-all-closed', () => app.quit());
 
   registerDesktopHandlers({
-    window, viewUrl: pathToFileURL(viewPath).href, state, userData, library, sessions, updates, accessToken, getStartup: () => progress, publish,
+    window, viewUrl: pathToFileURL(viewPath).href, state, userData, library, sessions, updates, accessToken, shutdownComputer, getStartup: () => progress, publish,
   });
   const loaded = window.loadFile(viewPath).then(() => startupProgress(75, 'Interface carregada', window));
   await loaded;
   startupProgress(82, 'Localizando jogos e emuladores', window);
   if (!portableProgress) {
     await painted;
-    window.show();
+    reveal();
   }
   await library.refresh();
   await painted;
   startupProgress(100, 'EmulaGames pronto', window);
-  if (portableProgress) window.show();
+  if (portableProgress) reveal();
   updates.start();
 }
 
