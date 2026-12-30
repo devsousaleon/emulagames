@@ -77,6 +77,7 @@ internal static class Pcsx2
             ("Folders", "Bios", "bios"),
             ("Filenames", "BIOS", settings.Ps2BiosFile),
         }) ini = SetSetting(ini, section, key, value);
+        ini = Pcsx2Controls.AddDefaults(ini);
         if (!Regex.IsMatch(ini, @"^\[GameList\][\t ]*\r?$", RegexOptions.Multiline)) ini += "\r\n[GameList]\r\n";
         return new Regex(GameListSection, RegexOptions.Multiline).Replace(ini, match =>
         {

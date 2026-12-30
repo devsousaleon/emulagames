@@ -29,6 +29,8 @@ internal sealed class DesktopActions
     private const string UpdateTokenPage = "https://github.com/settings/personal-access-tokens/new";
     private const string MissingGame = "O jogo não consta na biblioteca atual.";
 
+    private static readonly JsonSerializerOptions Fields = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
     private readonly AppState state;
     private readonly string userData;
     private readonly GameLibrary library;
@@ -56,6 +58,8 @@ internal sealed class DesktopActions
         On("useBundledPs2", _ => UseBundledPs2());
         On("openPcsx2SourcePage", _ => { if (pcsx2 is not null) shell.OpenPage(Pcsx2SourcePage + pcsx2.Version); });
         On("setBios", args => SetBios(Text(args, 0)));
+        actions["ps2Controls"] = async _ => await Task.Run(() => Pcsx2Controls.Load(userData));
+        On("savePs2Controls", args => SavePs2Controls(args));
         On("openPs3FirmwarePage", _ => shell.OpenPage(Ps3FirmwarePage));
         On("addDirectory", args => AddDirectory(Text(args, 0)));
         On("removeDirectory", args => RemoveDirectory(Text(args, 0), Text(args, 1)));
@@ -155,6 +159,14 @@ internal sealed class DesktopActions
         if (file is null || !state.Bios.Any(item => item.File == file)) throw new InvalidOperationException("BIOS indisponível.");
         await library.SaveSettings(settings => settings with { Ps2BiosFile = file });
         publish();
+    }
+
+    private Task SavePs2Controls(JsonElement args)
+    {
+        // The emulator writes the same file when it closes, which would discard the change.
+        if (sessions.Active) throw new InvalidOperationException("Encerre a sessão atual para alterar os controles.");
+        var ports = args.GetArrayLength() > 0 ? args[0].Deserialize<ControllerPort[]>(Fields) : null;
+        return Task.Run(() => Pcsx2Controls.Save(userData, ports ?? []));
     }
 
     private async Task SetStartMode(string? mode)

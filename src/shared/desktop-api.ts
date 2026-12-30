@@ -1,3 +1,4 @@
+import type { ControllerPort, Ps2Controls } from '../domain/controls';
 import type { ConsoleId, LibraryGame, PlatformId } from '../domain/games';
 import type { BiosOption, SettingKey, Settings, StartMode } from '../domain/settings';
 import type { DisplayMode, LaunchMode, Session, Viewport, WindowAction } from '../domain/session';
@@ -24,6 +25,8 @@ export interface DesktopApi {
   pickSetting(key: SettingKey): Promise<void>;
   useBundledPs2(): Promise<void>;
   openPcsx2SourcePage(): Promise<void>;
+  ps2Controls(): Promise<Ps2Controls>;
+  savePs2Controls(ports: ControllerPort[]): Promise<void>;
   setBios(file: string): Promise<void>;
   openPs3FirmwarePage(): Promise<void>;
   addDirectory(platform: PlatformId): Promise<void>;
