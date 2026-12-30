@@ -12,6 +12,7 @@
     "build:windows": "npm run build && node scripts/package-windows.mjs",
     "start": "electron .",
     "dev": "npm run build && npm start",
+    "dev:webview2": "npm run build && dotnet run --project src/desktop",
     "web": "node scripts/build.mjs --web",
     "test": "node scripts/test.mjs",
     "test:desktop": "dotnet test tests/desktop",

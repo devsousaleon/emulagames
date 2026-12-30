@@ -113,7 +113,7 @@ O perfil fica em `%APPDATA%\EmulaGames`, ou em `%APPDATA%\Estação Play` se ess
 
 ## Desenvolver
 
-Requer Windows x64 e Node.js 24 ou superior.
+Requer Windows x64 e Node.js 24 ou superior. A versão em WebView2, ainda em migração, também requer o .NET SDK 10.
 
 ```powershell
 npm ci
@@ -123,10 +123,12 @@ npm run dev
 | Comando | O que faz |
 | --- | --- |
 | `npm run dev` | Compila e abre o aplicativo |
+| `npm run dev:webview2` | Compila e abre a versão em WebView2, que vai substituir a do Electron |
 | `npm start` | Abre a última compilação |
 | `npm run web` | Serve a prévia da interface em `http://127.0.0.1:4173`; com `?demo`, usa uma biblioteca fictícia |
 | `npm run typecheck` | Verifica os tipos |
 | `npm test` | Executa os testes automatizados |
+| `npm run test:desktop` | Executa os testes da versão em WebView2 |
 | `npm run build` | Compila em `build-app` |
 | `npm run build:windows` | Gera o executável portátil em `dist/EmulaGames.exe` |
 
@@ -145,6 +147,7 @@ O repositório das Releases é definido por `updateRepository` em `src/infrastru
 - `src/application` coordena a atualização da biblioteca, a gravação das preferências, o ciclo de vida das sessões e a atualização do aplicativo por meio de operações fornecidas pelos adaptadores.
 - `src/infrastructure/games` separa catálogo e lançamento de PC e consoles. Os perfis e os formatos próprios dos emuladores ficam em `consoles/ps2`, `consoles/ps3` e `consoles/snes`.
 - `src/infrastructure/settings` carrega e grava as preferências locais. `src/infrastructure/windows` inicia processos e reúne a ponte Win32 e o lançador portátil.
+- `src/desktop` contém a versão em WebView2, em C#, com as mesmas camadas. A interface fala com ela por `src/presentation/renderer/integration/webview.ts`.
 - `src/presentation/desktop` inicia o Electron e conecta as ações da interface aos casos de uso. `src/shared/desktop-api.ts` define o contrato dessa comunicação.
 - `src/presentation/renderer` separa telas, componentes, integração da interface e recursos gráficos. A interface usa os componentes do MUI. `theme/theme.ts` define as cores e os estilos comuns, e `theme/appearance.ts` guarda o modo e a cor escolhidos.
 - `src/infrastructure/updates` consulta e baixa as Releases, confere os arquivos e guarda o código de acesso.
