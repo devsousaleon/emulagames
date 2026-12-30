@@ -8,6 +8,8 @@ export interface Snapshot {
   bios: BiosOption[];
   games: LibraryGame[];
   installed: Record<ConsoleId, boolean>;
+  /** Version of each emulator that comes with EmulaGames. */
+  bundled: Partial<Record<ConsoleId, string>>;
   ps3Firmware: boolean;
   session: Session | null;
   notice: string;
@@ -20,6 +22,8 @@ export interface DesktopApi {
   snapshot(): Promise<Snapshot>;
   refresh(): Promise<void>;
   pickSetting(key: SettingKey): Promise<void>;
+  useBundledPs2(): Promise<void>;
+  openPcsx2SourcePage(): Promise<void>;
   setBios(file: string): Promise<void>;
   openPs3FirmwarePage(): Promise<void>;
   addDirectory(platform: PlatformId): Promise<void>;

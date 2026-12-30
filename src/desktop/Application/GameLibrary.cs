@@ -59,7 +59,7 @@ internal sealed class GameLibrary(AppState state, Func<Settings, Task> store, IL
     }
 
     private static bool SameInputs(Settings left, Settings right) =>
-        left.Ps2Executable == right.Ps2Executable && left.Ps2BiosDirectory == right.Ps2BiosDirectory &&
+        left.Ps2Executable == right.Ps2Executable && left.Ps2External == right.Ps2External && left.Ps2BiosDirectory == right.Ps2BiosDirectory &&
         left.Ps3Executable == right.Ps3Executable && left.SnesExecutable == right.SnesExecutable &&
         ReferenceEquals(left.GameDirectories, right.GameDirectories) && ReferenceEquals(left.PcExecutables, right.PcExecutables);
 }

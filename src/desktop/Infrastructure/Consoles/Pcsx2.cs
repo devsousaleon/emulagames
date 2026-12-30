@@ -9,6 +9,8 @@ internal static class Pcsx2
     private const RegexOptions Names = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
     private const string GameListSection = @"^\[GameList\][\t ]*\r?\n([\s\S]*?)(?=^\[|\z)";
 
+    private static readonly string[] ProgramFolders = ["QtPlugins", "resources", "translations", "docs", "utils"];
+
     public static IReadOnlyList<string> LegacyDirectories(string documents)
     {
         string contents;
@@ -82,23 +84,57 @@ internal static class Pcsx2
         }, 1);
     }
 
-    public static Installation Prepare(string data, Settings settings, IReadOnlyList<BiosOption> options)
+    // The bundled program has its own folder and finds the profile through an argument.
+    private static Installation InstallBundled(string data, string profile, BundledEmulator bundled)
     {
-        var profile = Path.Combine(data, "pcsx2");
+        const string executable = "pcsx2-qt.exe";
+        // Another version of PCSX2 may have created these files, and an older one may not read them after this.
+        if (!bundled.IsInstalled(data, executable))
+            foreach (var folder in new[] { "memcards", "inis" })
+                SyncFolder(Path.Combine(profile, folder), Path.Combine(data, "pcsx2-backup-" + bundled.Version, folder));
+        var program = bundled.Install(data, executable);
+        RemoveCopy(profile);
+        return new(program, Paths.Directory(program));
+    }
+
+    // Deletes only the program that CopyExternal placed in the profile.
+    private static void RemoveCopy(string profile)
+    {
+        var marker = Path.Combine(profile, "portable.ini");
+        if (!File.Exists(marker)) return;
+        try
+        {
+            foreach (var folder in ProgramFolders.Select(name => Path.Combine(profile, name)).Where(Directory.Exists)) Directory.Delete(folder, true);
+            foreach (var entry in Files.Read(profile).Where(entry => entry.IsFile && Regex.IsMatch(entry.Name, @"\.(?:dll|exe)\z|^qt\.conf\z", Names)))
+                File.Delete(entry.Path);
+            File.Delete(marker);
+        }
+        catch (Exception error) when (Files.IsAccessError(error)) { /* These files are only unused, and the next session tries again. */ }
+    }
+
+    private static Installation CopyExternal(string profile, Settings settings)
+    {
         var source = Paths.Directory(settings.Ps2Executable);
         var executable = Path.Combine(profile, Path.GetFileName(settings.Ps2Executable));
-        var biosFolder = Path.Combine(profile, "bios");
-        var iniFolder = Path.Combine(profile, "inis");
-        Directory.CreateDirectory(biosFolder);
-        Directory.CreateDirectory(iniFolder);
-
+        Directory.CreateDirectory(profile);
         // PCSX2 2.3.455 selects its portable data directory from the executable location.
         foreach (var entry in Files.Read(source).Where(entry => entry.IsFile && Regex.IsMatch(entry.Name, @"\.dll\z|^qt\.conf\z", Names)))
             CopyNewer(entry.Path, Path.Combine(profile, entry.Name));
         CopyNewer(settings.Ps2Executable, executable);
-        foreach (var resource in new[] { "QtPlugins", "resources", "translations", "docs", "utils" })
+        foreach (var resource in ProgramFolders)
             SyncFolder(Path.Combine(source, resource), Path.Combine(profile, resource));
         File.WriteAllText(Path.Combine(profile, "portable.ini"), "");
+        return new(executable, profile);
+    }
+
+    public static Installation Prepare(string data, Settings settings, IReadOnlyList<BiosOption> options, BundledEmulator? bundled)
+    {
+        var profile = Path.Combine(data, "pcsx2");
+        var biosFolder = Path.Combine(profile, "bios");
+        var iniFolder = Path.Combine(profile, "inis");
+        var installation = bundled is null ? CopyExternal(profile, settings) : InstallBundled(data, profile, bundled);
+        Directory.CreateDirectory(biosFolder);
+        Directory.CreateDirectory(iniFolder);
 
         var images = new HashSet<string>(options.Select(option => option.File), StringComparer.OrdinalIgnoreCase);
         var stems = new HashSet<string>(options.Select(option => Paths.Stem(option.File)), StringComparer.OrdinalIgnoreCase);
@@ -113,6 +149,6 @@ internal static class Pcsx2
 
         var iniPath = Path.Combine(iniFolder, "PCSX2.ini");
         Files.WriteAtomic(iniPath, Configure(Files.ReadOptional(iniPath, Files.Utf8) ?? "", settings));
-        return new(executable, profile);
+        return installation;
     }
 }

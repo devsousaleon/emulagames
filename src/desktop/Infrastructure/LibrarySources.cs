@@ -6,10 +6,10 @@ using EmulaGames.Infrastructure.Pc;
 namespace EmulaGames.Infrastructure;
 
 // Disk access runs outside the interface thread.
-internal sealed class LibrarySources : ILibrarySources
+internal sealed class LibrarySources(IReadOnlyDictionary<string, string> bundled) : ILibrarySources
 {
     public Task<Installations> DetectInstallations(Settings settings) => Task.Run(() => new Installations(
-        Platforms.Consoles.ToDictionary(id => id, id => File.Exists(settings.Executable(id))),
+        Platforms.Consoles.ToDictionary(id => id, id => settings.UsesBundled(id, bundled) || File.Exists(settings.Executable(id))),
         File.Exists(Path.Combine(Paths.Directory(settings.Ps3Executable), "dev_flash", "vsh", "module", "vsh.self"))));
 
     public Task<IReadOnlyList<BiosOption>> DiscoverBios(string directory) => Task.Run(() => Ps2Bios.Discover(directory));

@@ -11,6 +11,7 @@ internal sealed class AppState
     public IReadOnlyList<BiosOption> Bios { get; set; } = [];
     public IReadOnlyList<LibraryGame> Games { get; set; } = [];
     public IReadOnlyDictionary<string, bool> Installed { get; set; } = Platforms.Consoles.ToDictionary(id => id, _ => false);
+    public IReadOnlyDictionary<string, string> Bundled { get; set; } = new Dictionary<string, string>();
     public bool Ps3Firmware { get; set; }
     public Session? Session { get; set; }
     public string Notice { get; set; } = "";

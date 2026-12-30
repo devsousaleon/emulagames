@@ -14,6 +14,8 @@ internal sealed record Settings
 {
     public string StartMode { get; init; } = StartModes.Desktop;
     public string Ps2Executable { get; init; } = "";
+    // Uses the executable above even when EmulaGames has its own PCSX2.
+    public bool Ps2External { get; init; }
     public string Ps2BiosDirectory { get; init; } = "";
     public string Ps2BiosFile { get; init; } = "";
     public string Ps3Executable { get; init; } = "";
@@ -32,6 +34,10 @@ internal sealed record Settings
         Platforms.Snes => SnesExecutable,
         _ => throw new ArgumentOutOfRangeException(nameof(console)),
     };
+
+    // The second argument has the version of each emulator that comes with EmulaGames.
+    public bool UsesBundled(string console, IReadOnlyDictionary<string, string> bundled) =>
+        console == Platforms.Ps2 && !Ps2External && bundled.ContainsKey(console);
 
     public Settings WithDirectories(string platform, IReadOnlyList<string> directories)
     {

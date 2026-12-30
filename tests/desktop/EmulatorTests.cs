@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Text;
 using EmulaGames.Domain;
 using EmulaGames.Infrastructure;
@@ -67,6 +68,72 @@ public sealed class EmulatorTests : IDisposable
         ConsoleLaunch.Plan(settings, data, Platforms.Ps2, LaunchModes.Bios);
         Assert.Equal("do perfil", File.ReadAllText(folder["dados", "pcsx2", "bios", "console.nvm"]));
         Assert.Equal(ini, File.ReadAllText(folder["dados", "pcsx2", "inis", "PCSX2.ini"]));
+    }
+
+    private BundledEmulator Bundled(string version, params string[] files)
+    {
+        foreach (var file in files) folder.Write(Path.Combine("pacote-" + version, file), version);
+        var zip = folder["pacote-" + version + ".zip"];
+        ZipFile.CreateFromDirectory(folder["pacote-" + version], zip, CompressionLevel.NoCompression, false);
+        var pack = EmulatorPack.Compress(File.ReadAllBytes(zip));
+        return new("pcsx2", version, () => new MemoryStream(pack));
+    }
+
+    [Fact]
+    public void O_PCSX2_integrado_usa_o_perfil_existente_sem_apagar_saves()
+    {
+        var settings = Ps2Settings();
+        var data = folder["dados"];
+        ConsoleLaunch.Plan(settings, data, Platforms.Ps2, LaunchModes.Menu);
+        folder.Write(@"dados\pcsx2\memcards\Mcd001.ps2", "save");
+        folder.Write(@"dados\pcsx2\textures\t.png", "textura");
+        // The bundled program does not depend on the external one.
+        File.Delete(settings.Ps2Executable);
+
+        var plan = ConsoleLaunch.Plan(settings, data, Platforms.Ps2, LaunchModes.Bios, pcsx2: Bundled("1.0", "pcsx2-qt.exe", @"resources\a.txt"));
+        Assert.Equal(["-datapath", data, "-nofullscreen", "-bios"], plan.Arguments);
+        Assert.Equal(folder["dados", "emulators", "pcsx2-1.0", "pcsx2-qt.exe"], plan.Installation.Executable);
+        Assert.Equal("1.0", File.ReadAllText(folder["dados", "emulators", "pcsx2-1.0", "resources", "a.txt"]));
+        Assert.Equal("save", File.ReadAllText(folder["dados", "pcsx2", "memcards", "Mcd001.ps2"]));
+        Assert.Equal("save", File.ReadAllText(folder["dados", "pcsx2-backup-1.0", "memcards", "Mcd001.ps2"]));
+        Assert.True(File.Exists(folder["dados", "pcsx2", "textures", "t.png"]));
+        Assert.True(File.Exists(folder["dados", "pcsx2", "bios", "console.bin"]));
+        foreach (var name in new[] { "pcsx2-qt.exe", "Qt6Core.dll", "portable.ini" }) Assert.False(File.Exists(folder["dados", "pcsx2", name]));
+        Assert.False(Directory.Exists(folder["dados", "pcsx2", "resources"]));
+    }
+
+    [Fact]
+    public void O_emulador_integrado_e_extraido_uma_vez_por_versao()
+    {
+        var first = Bundled("1.0", "pcsx2-qt.exe");
+        var installed = first.Install(folder["dados"], "pcsx2-qt.exe");
+        folder.Write(@"dados\emulators\pcsx2-1.0\marca");
+        folder.Write(@"dados\emulators\outro-1.0\marca");
+        first.Install(folder["dados"], "pcsx2-qt.exe");
+        Assert.True(File.Exists(folder["dados", "emulators", "pcsx2-1.0", "marca"]));
+
+        // An interrupted extraction does not count as an installation.
+        folder.Write(@"dados\emulators\pcsx2-2.0.tmp\resto");
+        Assert.True(File.Exists(Bundled("2.0", "pcsx2-qt.exe").Install(folder["dados"], "pcsx2-qt.exe")));
+        Assert.False(File.Exists(installed));
+        Assert.Equal(["outro-1.0", "pcsx2-2.0"], Directory.GetDirectories(folder["dados", "emulators"]).Select(Path.GetFileName).OrderBy(name => name));
+        Assert.Throws<InvalidDataException>(() => new BundledEmulator("pcsx2", "3.0", () => new MemoryStream([1, 2, 3])).Install(folder["dados"], "pcsx2-qt.exe"));
+    }
+
+    [Fact]
+    public void Um_PCSX2_externo_escolhido_tem_prioridade_sobre_o_integrado()
+    {
+        var plan = ConsoleLaunch.Plan(Ps2Settings() with { Ps2External = true }, folder["dados"], Platforms.Ps2, LaunchModes.Menu, pcsx2: Bundled("1.0", "pcsx2-qt.exe"));
+        Assert.Equal(folder["dados", "pcsx2", "pcsx2-qt.exe"], plan.Installation.Executable);
+        Assert.Empty(plan.Arguments);
+    }
+
+    [Fact]
+    public void Um_pacote_sem_emulador_e_ignorado()
+    {
+        Assert.Null(BundledEmulator.Find(null, "pcsx2"));
+        Assert.Null(BundledEmulator.Find(folder.Write("falso.exe", "x"), "pcsx2"));
+        Assert.Null(BundledEmulator.Find(typeof(EmulatorTests).Assembly.Location, "pcsx2"));
     }
 
     [Fact]

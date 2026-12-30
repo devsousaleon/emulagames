@@ -44,6 +44,8 @@ export function connectWebView(webview: WebView): DesktopApi {
     startup: () => call('startup'),
     refresh: () => call('refresh'),
     pickSetting: key => call('pickSetting', key),
+    useBundledPs2: () => call('useBundledPs2'),
+    openPcsx2SourcePage: () => call('openPcsx2SourcePage'),
     setBios: file => call('setBios', file),
     openPs3FirmwarePage: () => call('openPs3FirmwarePage'),
     addDirectory: platform => call('addDirectory', platform),

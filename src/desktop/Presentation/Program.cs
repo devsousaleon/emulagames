@@ -2,6 +2,7 @@ using System.Windows.Forms;
 using EmulaGames.Application;
 using EmulaGames.Domain;
 using EmulaGames.Infrastructure;
+using EmulaGames.Infrastructure.Consoles;
 using EmulaGames.Infrastructure.Updates;
 using EmulaGames.Infrastructure.Windows;
 using Microsoft.Web.WebView2.Core;
@@ -96,20 +97,24 @@ internal static class Program
         // Only the portable launcher can replace the executable, so other runs do not look for updates.
         var updateAdapters = AbsolutePath("EMULAGAMES_UPDATE_REQUEST") is { } request
             ? new PortableUpdates(new(), () => accessToken.Value, profile, request) : null;
+        // The portable launcher tells where the bundled emulators are. Other runs may point to a generated executable.
+        var pcsx2 = await Task.Run(() => BundledEmulator.Find(AbsolutePath("EMULAGAMES_PACKAGE"), "pcsx2"));
+        var bundled = new Dictionary<string, string>();
+        if (pcsx2 is not null) bundled[Platforms.Ps2] = pcsx2.Version;
         var state = new AppState
         {
-            Settings = settings, Notice = notice, Version = FormsApplication.ProductVersion,
+            Settings = settings, Bundled = bundled, Notice = notice, Version = FormsApplication.ProductVersion,
             Update = new(updateAdapters is null ? "unsupported" : "idle"),
         };
         Report(64, "Configurações carregadas");
 
         DesktopActions? actions = null;
         void Publish() => window.Publish("snapshot", actions!.Snapshot());
-        var library = new GameLibrary(state, value => Task.Run(() => store.Save(value)), new LibrarySources(), Publish);
+        var library = new GameLibrary(state, value => Task.Run(() => store.Save(value)), new LibrarySources(bundled), Publish);
         var runtime = new WindowsGameRuntime(Path.Combine(AppContext.BaseDirectory, "window-bridge.exe"), () => window.Handle, context);
         var sessions = new GameSessions(state, window, runtime, library.SaveSettings, Publish);
         var updates = new AppUpdates(state, updateAdapters, () => sessions.Active, window.Close, Publish);
-        actions = new(state, profile, library, sessions, updates, accessToken, window, new WindowsShell(), () => progress, Publish);
+        actions = new(state, profile, library, sessions, updates, accessToken, window, new WindowsShell(), () => progress, Publish, pcsx2);
 
         window.GotFocusAgain += sessions.OnFocus;
         window.WasMinimized += sessions.OnMinimize;

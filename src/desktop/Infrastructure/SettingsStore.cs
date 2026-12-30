@@ -71,6 +71,7 @@ internal sealed class SettingsStore(string settingsFile, string home, string doc
         {
             StartMode = Text(saved, "startMode") is { } mode && StartModes.All.Contains(mode) ? mode : defaults.StartMode,
             Ps2Executable = AbsolutePath("ps2Executable", defaults.Ps2Executable),
+            Ps2External = saved.TryGetProperty("ps2External", out var external) && external.ValueKind == JsonValueKind.True,
             Ps2BiosDirectory = AbsolutePath("ps2BiosDirectory", defaults.Ps2BiosDirectory),
             Ps2BiosFile = Text(saved, "ps2BiosFile") is { } bios && bios.IndexOfAny(['\\', '/', ':']) < 0 ? bios : defaults.Ps2BiosFile,
             Ps3Executable = AbsolutePath("ps3Executable", defaults.Ps3Executable),

@@ -17,6 +17,7 @@ export type StartMode = typeof startModes[number];
 export interface Settings {
   startMode: StartMode;
   ps2Executable: string;
+  ps2External: boolean;
   ps2BiosDirectory: string;
   ps2BiosFile: string;
   ps3Executable: string;

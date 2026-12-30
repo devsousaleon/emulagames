@@ -25,6 +25,7 @@ internal sealed class DesktopActions
 {
     private const string SnesRomSuggestion = @"C:\Games\Super Nintendo\Roms", PcGameSuggestion = @"C:\Games";
     private const string Ps3FirmwarePage = "https://www.playstation.com/pt-br/support/hardware/ps3/system-software/";
+    private const string Pcsx2SourcePage = "https://github.com/PCSX2/pcsx2/tree/v";
     private const string UpdateTokenPage = "https://github.com/settings/personal-access-tokens/new";
     private const string MissingGame = "O jogo não consta na biblioteca atual.";
 
@@ -34,6 +35,7 @@ internal sealed class DesktopActions
     private readonly GameSessions sessions;
     private readonly AppUpdates updates;
     private readonly AccessToken accessToken;
+    private readonly BundledEmulator? pcsx2;
     private readonly IDesktopWindow window;
     private readonly ISystemShell shell;
     private readonly Action publish;
@@ -41,15 +43,18 @@ internal sealed class DesktopActions
 
     public DesktopActions(
         AppState state, string userData, GameLibrary library, GameSessions sessions, AppUpdates updates, AccessToken accessToken,
-        IDesktopWindow window, ISystemShell shell, Func<StartupProgress> getStartup, Action publish)
+        IDesktopWindow window, ISystemShell shell, Func<StartupProgress> getStartup, Action publish, BundledEmulator? pcsx2 = null)
     {
         (this.state, this.userData, this.library, this.sessions) = (state, userData, library, sessions);
         (this.updates, this.accessToken, this.window, this.shell, this.publish) = (updates, accessToken, window, shell, publish);
+        this.pcsx2 = pcsx2;
 
         actions["snapshot"] = _ => Task.FromResult<object?>(Snapshot());
         actions["startup"] = _ => Task.FromResult<object?>(getStartup());
         On("refresh", _ => library.Refresh());
         On("pickSetting", args => PickSetting(Text(args, 0)));
+        On("useBundledPs2", _ => UseBundledPs2());
+        On("openPcsx2SourcePage", _ => { if (pcsx2 is not null) shell.OpenPage(Pcsx2SourcePage + pcsx2.Version); });
         On("setBios", args => SetBios(Text(args, 0)));
         On("openPs3FirmwarePage", _ => shell.OpenPage(Ps3FirmwarePage));
         On("addDirectory", args => AddDirectory(Text(args, 0)));
@@ -106,7 +111,7 @@ internal sealed class DesktopActions
         state.Settings, state.Bios,
         // The serializer only writes the fields of each kind of game when the items are plain objects.
         Games = state.Games.Cast<object>(),
-        state.Installed, state.Ps3Firmware, state.Session, state.Notice, state.Version, state.Update,
+        state.Installed, state.Bundled, state.Ps3Firmware, state.Session, state.Notice, state.Version, state.Update,
         UpdateTokenSaved = accessToken.Value is not null,
     };
 
@@ -125,7 +130,7 @@ internal sealed class DesktopActions
         var settings = state.Settings;
         (string? Path, Func<Settings, string, Settings> Change) field = key switch
         {
-            "ps2Executable" => (settings.Ps2Executable, (current, path) => current with { Ps2Executable = path }),
+            "ps2Executable" => (settings.Ps2Executable, (current, path) => current with { Ps2Executable = path, Ps2External = true }),
             "ps3Executable" => (settings.Ps3Executable, (current, path) => current with { Ps3Executable = path }),
             "snesExecutable" => (settings.SnesExecutable, (current, path) => current with { SnesExecutable = path }),
             "ps2BiosDirectory" => (settings.Ps2BiosDirectory, (current, path) => current with { Ps2BiosDirectory = path }),
@@ -136,6 +141,12 @@ internal sealed class DesktopActions
             : window.PickFile("Selecionar executável do emulador", field.Path, "Executável Windows", ["exe"]);
         if (choice is null) return;
         await library.SaveSettings(current => field.Change(current, choice));
+        await library.Refresh();
+    }
+
+    private async Task UseBundledPs2()
+    {
+        await library.SaveSettings(settings => settings with { Ps2External = false });
         await library.Refresh();
     }
 
@@ -219,7 +230,7 @@ internal sealed class DesktopActions
     private Task LaunchConsole(string console, string mode, string? path = null, string? name = null, bool tv = false)
     {
         var settings = state.Settings;
-        return sessions.Launch(() => Task.Run(() => ConsoleLaunch.Plan(settings, userData, console, mode, path, name)), tv);
+        return sessions.Launch(() => Task.Run(() => ConsoleLaunch.Plan(settings, userData, console, mode, path, name, pcsx2)), tv);
     }
 
     private Task Launch(string? console, string? mode, string? gameId, bool tv)

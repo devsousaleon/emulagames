@@ -108,7 +108,7 @@ public sealed class DesktopActionsTests : IDisposable
         ];
         var json = JsonSerializer.SerializeToElement(await Invoke("snapshot"), new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
         Assert.Equal(
-            ["settings", "bios", "games", "installed", "ps3Firmware", "session", "notice", "version", "update", "updateTokenSaved"],
+            ["settings", "bios", "games", "installed", "bundled", "ps3Firmware", "session", "notice", "version", "update", "updateTokenSaved"],
             json.EnumerateObject().Select(member => member.Name));
         Assert.Equal(JsonValueKind.Null, json.GetProperty("session").ValueKind);
         Assert.Equal("ISO", json.GetProperty("games")[0].GetProperty("format").GetString());
@@ -134,6 +134,9 @@ public sealed class DesktopActionsTests : IDisposable
         desktop.Choice = home["pcsx2.exe"];
         await InvokeDuringWrite("pickSetting", "ps2Executable");
         Assert.Equal(desktop.Choice, state.Settings.Ps2Executable);
+        Assert.True(state.Settings.Ps2External);
+        await InvokeDuringWrite("useBundledPs2");
+        Assert.False(state.Settings.Ps2External);
         desktop.Choice = home["jogos"];
         await InvokeDuringWrite("addDirectory", "ps2");
         await Invoke("addDirectory", "ps2");

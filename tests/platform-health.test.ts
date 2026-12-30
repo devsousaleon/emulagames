@@ -36,3 +36,12 @@ test('executáveis de PC só aparecem depois de adicionar uma pasta', () => {
   state.games.push(pcGame('b', null));
   assert.deepEqual([executables()?.status, executables()?.detail], ['error', '1 jogo sem executável']);
 });
+
+test('o PCSX2 integrado dispensa o executável e cede lugar ao que o usuário escolher', () => {
+  const state = makeState();
+  state.bundled = { ps2: '2.8.2' };
+  assert.deepEqual(checks(state, 'ps2')[0], { status: 'ok', label: 'Emulador integrado', detail: 'PCSX2 2.8.2' });
+  state.settings.ps2External = true;
+  assert.equal(checks(state, 'ps2')[0]?.status, 'error');
+  assert.equal(checks(state, 'ps3')[0]?.status, 'error');
+});

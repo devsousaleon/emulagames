@@ -5,13 +5,15 @@ namespace EmulaGames.Infrastructure.Consoles;
 
 internal static class ConsoleLaunch
 {
-    public static LaunchPlan Plan(Settings settings, string data, string console, string mode, string? gamePath = null, string? name = null)
+    public static LaunchPlan Plan(Settings settings, string data, string console, string mode, string? gamePath = null, string? name = null,
+        BundledEmulator? pcsx2 = null)
     {
         if (console != Platforms.Ps2 && mode == LaunchModes.Bios)
             throw new InvalidOperationException("Este modo de inicialização está disponível apenas no PS2.");
         var original = settings.Executable(console);
         var emulator = Platforms.Emulator(console);
-        if (!File.Exists(original))
+        var bundled = console == Platforms.Ps2 && !settings.Ps2External ? pcsx2 : null;
+        if (bundled is null && !File.Exists(original))
             throw new InvalidOperationException("Executável do " + emulator + " indisponível. Selecione-o em Configurações.");
         if (mode == LaunchModes.Game && !File.Exists(gamePath))
             throw new InvalidOperationException("O arquivo do jogo está indisponível. Atualize a biblioteca ou escolha outro arquivo.");
@@ -23,9 +25,11 @@ internal static class ConsoleLaunch
             var bios = Ps2Bios.Discover(settings.Ps2BiosDirectory);
             if (!bios.Any(item => item.File == settings.Ps2BiosFile))
                 throw new InvalidOperationException("Selecione uma BIOS do PS2 em Configurações.");
-            installation = Pcsx2.Prepare(data, settings, bios);
+            installation = Pcsx2.Prepare(data, settings, bios, bundled);
             if (mode == LaunchModes.Bios) arguments = ["-nofullscreen", "-bios"];
             else if (gamePath is not null) arguments = ["-nofullscreen", "--", gamePath];
+            // PCSX2 adds its own name to this path, which results in the profile folder.
+            if (bundled is not null) arguments = ["-datapath", data, .. arguments];
         }
         else if (console == Platforms.Ps3)
         {

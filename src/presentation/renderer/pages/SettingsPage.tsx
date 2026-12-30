@@ -31,7 +31,7 @@ import { startModes } from '../../../domain/settings';
 import type { SettingKey, StartMode } from '../../../domain/settings';
 import type { UpdateStatus } from '../../../domain/update';
 import type { DesktopApi, Snapshot } from '../../../shared/desktop-api';
-import { platformHealth, platformNames, emulatorOf } from '../app/games';
+import { platformHealth, platformNames, emulatorOf, usesBundled } from '../app/games';
 import type { CheckStatus, Fix } from '../app/games';
 import { PlatformMark, StatusDot } from '../components/Marks';
 import type { Run } from '../integration/useDesktopState';
@@ -142,8 +142,8 @@ export function SettingsPage({ state, ready, busy, run, desktop, reviewPcGames, 
   state: Snapshot; ready: boolean; busy: boolean; run: Run; desktop?: DesktopApi; reviewPcGames: () => void; appearance: Appearance;
 }) {
   const disabled = !desktop || busy;
+  const bundledPs2 = usesBundled(state, 'ps2');
   const paths: { key: SettingKey; label: string }[] = [
-    { key: 'ps2Executable', label: 'Executável PCSX2' },
     { key: 'ps2BiosDirectory', label: 'Pasta de BIOS do PS2' },
     { key: 'ps3Executable', label: 'Executável RPCS3' },
     { key: 'snesExecutable', label: 'Executável ZSNES' },
@@ -213,6 +213,16 @@ export function SettingsPage({ state, ready, busy, run, desktop, reviewPcGames, 
       <Card component="section" aria-labelledby="installation-title" sx={{ p: 2.25 }}>
         <Typography id="installation-title" variant="h2" component="h3">Instalações e BIOS</Typography>
         <List disablePadding sx={{ mb: 2 }}>
+          <ListItem disableGutters divider sx={{ gap: 1.5 }}>
+            <ListItemText primary="PCSX2" secondary={bundledPs2 ? 'Integrado ao EmulaGames · versão ' + state.bundled.ps2 : state.settings.ps2Executable || 'Caminho indisponível'} slotProps={{
+              primary: { sx: { fontSize: 13, fontWeight: 600 } }, secondary: { sx: { fontSize: 12, overflowWrap: 'anywhere' } },
+            }}/>
+            {bundledPs2 && <Button color="inherit" disabled={disabled} aria-label="Abrir o código-fonte do PCSX2" onClick={() => run(() => desktop!.openPcsx2SourcePage())}>Código-fonte</Button>}
+            {!bundledPs2 && state.bundled.ps2 && <Button color="inherit" disabled={disabled} onClick={() => run(() => desktop!.useBundledPs2())}>Usar o integrado</Button>}
+            <Button variant="outlined" color="inherit" disabled={disabled} aria-label={bundledPs2 ? 'Usar outro PCSX2' : 'Alterar executável PCSX2'} onClick={() => run(() => desktop!.pickSetting('ps2Executable'))}>
+              {bundledPs2 ? 'Usar outro' : 'Alterar'}
+            </Button>
+          </ListItem>
           {paths.map(({ key, label }) => <ListItem key={key} disableGutters divider sx={{ gap: 1.5 }}>
             <ListItemText primary={label} secondary={state.settings[key] || 'Caminho indisponível'} slotProps={{
               primary: { sx: { fontSize: 13, fontWeight: 600 } }, secondary: { sx: { fontSize: 12, overflowWrap: 'anywhere' } },

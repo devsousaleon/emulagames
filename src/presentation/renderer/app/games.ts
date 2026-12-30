@@ -1,5 +1,5 @@
-import { consoleIds, platformIds, systems } from '../../../domain/games';
-import type { LibraryGame, PlatformId } from '../../../domain/games';
+import { platformIds, systems } from '../../../domain/games';
+import type { ConsoleId, LibraryGame, PlatformId } from '../../../domain/games';
 import type { SettingKey } from '../../../domain/settings';
 import type { Snapshot } from '../../../shared/desktop-api';
 
@@ -87,6 +87,10 @@ export function gamesLabel(count: number) {
   return count + (count === 1 ? ' jogo' : ' jogos');
 }
 
+export function usesBundled(state: Snapshot, id: ConsoleId) {
+  return id === 'ps2' && !!state.bundled.ps2 && !state.settings.ps2External;
+}
+
 export type Fix =
   | { kind: 'setting'; key: SettingKey; label: string }
   | { kind: 'directory'; platform: PlatformId; label: string }
@@ -110,7 +114,9 @@ export interface PlatformHealth {
 
 export function platformHealth(state: Snapshot): PlatformHealth[] {
   const { settings } = state;
-  const emulator = (id: typeof consoleIds[number], key: SettingKey): Check => state.installed[id]
+  const emulator = (id: ConsoleId, key: SettingKey): Check => usesBundled(state, id)
+    ? { status: 'ok', label: 'Emulador integrado', detail: systems[id].emulator + ' ' + state.bundled[id] }
+    : state.installed[id]
     ? { status: 'ok', label: 'Emulador detectado', detail: settings[key] }
     : { status: 'error', label: systems[id].emulator + ' não encontrado', detail: settings[key] || 'Caminho não definido',
       fix: { kind: 'setting', key, label: 'Localizar' } };
