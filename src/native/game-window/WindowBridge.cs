@@ -56,6 +56,7 @@ internal sealed partial class WindowBridge
     [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr SetParent(IntPtr child, IntPtr parent);
     [DllImport("user32.dll", EntryPoint = "GetWindowLongW")] private static extern int GetStyle(IntPtr hwnd, int index);
     [DllImport("user32.dll", EntryPoint = "SetWindowLongW", SetLastError = true)] private static extern int SetStyle(IntPtr hwnd, int index, int value);
+    [DllImport("user32.dll")] private static extern bool AdjustWindowRect(ref Box rectangle, uint style, bool menu);
     [DllImport("user32.dll", SetLastError = true)] private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int width, int height, uint flags);
     [DllImport("user32.dll")] private static extern bool ShowWindowAsync(IntPtr hwnd, int command);
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hwnd);
@@ -210,6 +211,14 @@ internal sealed partial class WindowBridge
         };
         GetWindowPlacement(hwnd, ref window.Placement);
         return window;
+    }
+
+    // ares still discounts the borders that the window lost, and the image would not reach the edges.
+    private Box LostBorders(DockedWindow window)
+    {
+        var borders = new Box();
+        if (console == "snes") AdjustWindowRect(ref borders, unchecked((uint)window.Style), false);
+        return borders;
     }
 
     private bool Dock(DockedWindow window)
@@ -392,7 +401,8 @@ internal sealed partial class WindowBridge
             if (!PositionProjection(bounds.Width, bounds.Height)) SetDisplay("native", true);
             else if (fullscreen) FocusFullscreenGame();
         } else if (dirty || resized) {
-            SetWindowPos(active.Handle, IntPtr.Zero, 0, 0, bounds.Width, bounds.Height, Async | NoActivate | FrameChanged | Show);
+            Box borders = LostBorders(active);
+            SetWindowPos(active.Handle, IntPtr.Zero, 0, 0, bounds.Width + borders.Width, bounds.Height + borders.Height, Async | NoActivate | FrameChanged | Show);
             dirty = false;
         }
     }
