@@ -35,7 +35,7 @@ export function TvLaunch({ session, gameShown, notice, busy, run, desktop }: {
       <Typography component="h1" sx={{ mt: 1, fontSize: 'clamp(32px, 4.5vw, 58px)', fontWeight: 700, letterSpacing: '-.04em', lineHeight: 1.05, overflowWrap: 'anywhere' }}>{session.label}</Typography>
       <Box role="status">
         <Typography sx={{ mt: 2.5, fontSize: 20, fontWeight: 600 }}>{phase?.label}</Typography>
-        <Typography sx={{ mt: .75, color: 'text.secondary', fontSize: 18 }}>{session.detail ?? phase?.detail}</Typography>
+        <Typography sx={{ mt: .75, color: 'text.secondary', fontSize: 18 }}>{session.detail ?? session.notice ?? phase?.detail}</Typography>
       </Box>
       {notice && <Alert severity="error" sx={{ mt: 3, fontSize: 16 }}>{notice}</Alert>}
     </Box>

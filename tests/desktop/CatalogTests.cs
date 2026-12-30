@@ -74,7 +74,7 @@ public sealed class CatalogTests : IDisposable
         }
     }
 
-    private static byte[] Sfo(string title, string serial)
+    internal static byte[] Sfo(string title, string serial)
     {
         byte[] first = Encoding.UTF8.GetBytes(title + "\0"), second = Encoding.UTF8.GetBytes(serial + "\0"), keys = Encoding.ASCII.GetBytes("TITLE\0TITLE_ID\0");
         using var stream = new MemoryStream();

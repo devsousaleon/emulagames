@@ -51,6 +51,7 @@ export function connectWebView(webview: WebView): DesktopApi {
     setGeneral: (console, choices) => call('setGeneral', console, choices),
     setHotkeys: hotkeys => call('setHotkeys', hotkeys),
     setBios: file => call('setBios', file),
+    installPs3Firmware: () => call('installPs3Firmware'),
     openPs3FirmwarePage: () => call('openPs3FirmwarePage'),
     addDirectory: platform => call('addDirectory', platform),
     removeDirectory: (platform, directory) => call('removeDirectory', platform, directory),

@@ -23,4 +23,6 @@ export interface Session {
   // Started from TV mode: the app stays fullscreen from the launch until the game ends.
   tv?: boolean;
   detail?: string;
+  /** Something to know while the game opens. */
+  notice?: string;
 }

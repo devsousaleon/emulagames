@@ -146,6 +146,7 @@ export function SettingsPage({ state, ready, busy, run, desktop, reviewPcGames, 
   state: Snapshot; ready: boolean; busy: boolean; run: Run; desktop?: DesktopApi; reviewPcGames: () => void; openControls: (console: ControlsConsole) => void; appearance: Appearance;
 }) {
   const disabled = !desktop || busy;
+  const [installing, setInstalling] = useState(false);
   const replaceable = [{ id: 'ps2', key: executables.ps2 }, { id: 'ps3', key: executables.ps3 }] as const;
   const paths: { key: SettingKey; label: string }[] = [
     { key: 'ps2BiosDirectory', label: 'Pasta de BIOS do PS2' },
@@ -270,10 +271,16 @@ export function SettingsPage({ state, ready, busy, run, desktop, reviewPcGames, 
         {!state.ps3Firmware && <>
           <Box component="ol" sx={{ display: 'grid', gap: .5, my: 1.25, pl: 2.25, color: 'text.secondary', fontSize: 12 }}>
             <li>No site da PlayStation, abra <strong>Atualizar usando um computador</strong> e clique em <strong>Baixar atualização do PS3</strong>.</li>
-            <li>Na página do PS3, clique em <strong>Abrir emulador</strong>. No RPCS3, abra <strong>File → Install Firmware</strong> e selecione o arquivo PS3UPDAT.PUP.</li>
-            <li>Volte aqui e clique em <strong>Detectar novamente</strong>.</li>
+            {usesBundled(state, 'ps3') ? <li>Clique em <strong>Instalar firmware</strong> e selecione o arquivo PS3UPDAT.PUP. A instalação leva alguns segundos.</li> : <>
+              <li>Na página do PS3, clique em <strong>Abrir emulador</strong>. No RPCS3, abra <strong>File → Install Firmware</strong> e selecione o arquivo PS3UPDAT.PUP.</li>
+              <li>Volte aqui e clique em <strong>Detectar novamente</strong>.</li>
+            </>}
           </Box>
-          <Button variant="outlined" color="inherit" disabled={disabled} onClick={() => run(() => desktop!.openPs3FirmwarePage())}>Baixar firmware</Button>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+            <Button variant="outlined" color="inherit" disabled={disabled} onClick={() => run(() => desktop!.openPs3FirmwarePage())}>Baixar firmware</Button>
+            {usesBundled(state, 'ps3') && <Button variant="contained" disabled={disabled || !!state.session} aria-busy={installing}
+              onClick={() => { setInstalling(true); run(() => desktop!.installPs3Firmware().finally(() => setInstalling(false))); }}>{installing ? 'Instalando…' : 'Instalar firmware'}</Button>}
+          </Box>
         </>}
       </Card>
       <Card component="section" aria-labelledby="directories-title" sx={{ display: 'grid', gap: 1.5, p: 2.25 }}>

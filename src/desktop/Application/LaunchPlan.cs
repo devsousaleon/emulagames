@@ -18,4 +18,6 @@ internal sealed record LaunchPlan
     // The window bridge tells the emulator when another program is in use.
     public bool PauseUnfocused { get; init; }
     public bool DirectWindow { get; init; }
+    // Something the user needs to know while the game opens.
+    public string? Notice { get; init; }
 }

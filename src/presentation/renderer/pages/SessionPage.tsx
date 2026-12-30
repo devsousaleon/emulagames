@@ -9,6 +9,7 @@ import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
 import NativeSelect from '@mui/material/NativeSelect';
 import Typography from '@mui/material/Typography';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { systems } from '../../../domain/games';
 import type { DisplayMode, Session } from '../../../domain/session';
@@ -32,6 +33,7 @@ export function SessionPage({ session, busy, run, refreshButton, desktop }: {
   session: Session; busy: boolean; run: Run; refreshButton: ReactNode; desktop: DesktopApi;
 }) {
   const viewport = useGameViewport(desktop);
+  const [noticeSeen, setNoticeSeen] = useState(false);
 
   const description = session.detail ?? (session.phase === 'external'
     ? 'A sessão está na janela original.'
@@ -85,6 +87,10 @@ export function SessionPage({ session, busy, run, refreshButton, desktop }: {
           onClick={() => run(() => desktop.windowAction('toggle-fullscreen'))}>{fullscreenLabel}</Button>
       </Box>
     </Box>
+    {session.notice && !noticeSeen && <Box role="status" sx={{ ...row, justifyContent: 'space-between', pb: 1 }}>
+      <Typography variant="body2">{session.notice}</Typography>
+      <Button size="small" color="inherit" onClick={() => setNoticeSeen(true)} sx={{ flex: 'none' }}>Entendi</Button>
+    </Box>}
     {session.phase === 'embedded' && session.detail && <Typography variant="caption" component="p" role="status" sx={{ pb: 1, color: 'text.secondary' }}>{session.detail}</Typography>}
     <Box sx={{ ...column, p: '1px', border: 1, borderColor: 'divider', borderRadius: '7px', bgcolor: 'background.paper', overflow: 'hidden' }}>
       <Box ref={viewport} aria-label="Área do jogo" sx={{ flex: 1, minHeight: 0, display: 'grid', placeItems: 'center' }}>

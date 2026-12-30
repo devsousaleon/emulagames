@@ -73,6 +73,7 @@ internal sealed class DesktopActions
         };
         On("saveControls", SaveControls);
         On("openPs3FirmwarePage", _ => shell.OpenPage(Ps3FirmwarePage));
+        On("installPs3Firmware", _ => InstallPs3Firmware());
         On("addDirectory", args => AddDirectory(Text(args, 0)));
         On("removeDirectory", args => RemoveDirectory(Text(args, 0), Text(args, 1)));
         On("choosePcExecutable", args => ChoosePcExecutable(Text(args, 0)));
@@ -206,6 +207,23 @@ internal sealed class DesktopActions
 
     private static string ControlsConsole(JsonElement args) =>
         Text(args, 0) is Platforms.Ps2 or Platforms.Ps3 or Platforms.Snes ? Text(args, 0)! : throw new ArgumentException("Console inválido.");
+
+    private async Task InstallPs3Firmware()
+    {
+        if (sessions.Active) throw new InvalidOperationException("Encerre a sessão atual para instalar o firmware.");
+        var settings = state.Settings;
+        BundledEmulator? bundled = null;
+        if (!settings.UsesBundled(Platforms.Ps3, state.Bundled) || emulators?.TryGetValue(Platforms.Ps3, out bundled) != true)
+            throw new InvalidOperationException("Esta instalação usa o RPCS3 integrado. No seu, abra File → Install Firmware.");
+        if (window.PickFile("Selecionar o firmware do PS3", null, "Firmware do PS3", ["pup"]) is not { } file) return;
+        // The session keeps the game and the installation from using the same files.
+        await sessions.Reserve(() => Task.Run(() =>
+        {
+            var folder = Rpcs3.Folder(settings, userData, true);
+            return Rpcs3.InstallFirmware(Rpcs3.Prepare(userData, folder, true, bundled!), folder, file);
+        }));
+        await library.Refresh();
+    }
 
     private Task SaveControls(JsonElement args)
     {

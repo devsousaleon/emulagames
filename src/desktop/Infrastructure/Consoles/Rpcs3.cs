@@ -1,7 +1,9 @@
+using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using EmulaGames.Application;
 using EmulaGames.Domain;
+using EmulaGames.Infrastructure.Windows;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
 using YamlDotNet.Serialization;
@@ -61,12 +63,53 @@ internal static class Rpcs3
         var changed = Pcsx2.SetSetting(ini, "Meta", "checkUpdateStart", "false");
         // EmulaGames closes the session with its own button.
         changed = Pcsx2.SetSetting(changed, "main_window", "confirmationBoxExitGame", playing ? "false" : "true");
+        // In a new profile, this dialog opens behind the game, and closing the session would only reach it.
+        if (playing) changed = Pcsx2.SetSetting(changed, "main_window", "infoBoxEnabledWelcome", "false");
         if (changed != ini) Files.WriteAtomic(preferences, changed);
         return new(program, Paths.Directory(program))
         {
             // RPCS3 ignores what comes after the last slash.
             Environment = new Dictionary<string, string> { ["RPCS3_CONFIG_DIR"] = folder + "\\" },
         };
+    }
+
+    public static bool HasFirmware(string folder) => File.Exists(Path.Combine(folder, "dev_flash", "vsh", "module", "vsh.self"));
+
+    // This mode of RPCS3 has no window and closes at the end, with the same code whether or not it worked.
+    public static async Task InstallFirmware(Installation installation, string folder, string file)
+    {
+        using (var source = File.OpenRead(file))
+        {
+            var start = new byte[5];
+            if (source.Read(start, 0, start.Length) != start.Length || Files.Latin1.GetString(start) != "SCEUF")
+                throw new InvalidOperationException("Este arquivo não é um firmware do PS3. Selecione o PS3UPDAT.PUP baixado do site da PlayStation.");
+        }
+        var ended = new TaskCompletionSource<bool>();
+        using var process = new Process
+        {
+            StartInfo = new(installation.Executable, CommandLine.Join(["--headless", "--installfw", file]))
+            {
+                WorkingDirectory = installation.WorkingDirectory, UseShellExecute = false, CreateNoWindow = true,
+            },
+            EnableRaisingEvents = true,
+        };
+        foreach (var variable in installation.Environment) process.StartInfo.EnvironmentVariables[variable.Key] = variable.Value;
+        process.Exited += (_, _) => ended.TrySetResult(true);
+        process.Start();
+        await ended.Task;
+        if (!HasFirmware(folder))
+            throw new InvalidOperationException("O RPCS3 não conseguiu instalar o firmware. Baixe o arquivo novamente e confira o espaço livre no disco.");
+    }
+
+    // RPCS3 translates each game to the processor of this computer and keeps the result here.
+    public static bool IsPrepared(string folder, string gamePath)
+    {
+        var serial = Paths.Extension(gamePath) == "iso" ? Ps3Metadata.ReadIso(gamePath).Serial
+            : Ps3Metadata.FindBoot(Paths.Directory(Paths.Directory(gamePath)))?.Info.Serial;
+        if (serial is null) return true;
+        var cache = Path.Combine(folder, "cache", serial);
+        // RPCS3 only creates this file after it finishes the main part of the game.
+        return Directory.Exists(cache) && Directory.EnumerateFiles(cache, "spu-*.dat", SearchOption.AllDirectories).Any();
     }
 
     public static void ApplyGeneral(string data, string folder, Settings settings)

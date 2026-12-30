@@ -126,6 +126,28 @@ public sealed class DesktopActionsTests : IDisposable
     }
 
     [Fact]
+    public async Task O_firmware_so_e_instalado_no_RPCS3_integrado()
+    {
+        desktop.Choice = home["PS3UPDAT.PUP"];
+        Assert.Contains("File → Install Firmware", (await Assert.ThrowsAsync<InvalidOperationException>(() => Invoke("installPs3Firmware"))).Message);
+    }
+
+    [Fact]
+    public async Task Os_controles_de_um_jogo_nao_mudam_os_gerais()
+    {
+        state.Games = [new ConsoleGame { Id = B, Console = Platforms.Snes, Name = "Jogo", Path = "j.sfc", Format = "SFC" }];
+        var ports = Assert.IsType<Controls>(await Invoke("controls", "snes", B)).Ports;
+        await Invoke("saveControls", "snes", ports.Select(port => new { port.Connected, port.Vibration, bindings = new { A = new[] { "Keyboard/KeyP" } } }
+            is var item ? new { connected = item.Connected, vibration = item.Vibration, item.bindings } : null), B);
+        Assert.Equal(["Keyboard/KeyP"], Assert.IsType<Controls>(await Invoke("controls", "snes", B)).Ports[0].Bindings["A"]);
+        Assert.Equal(["SDL-0/FaceEast", "Keyboard/KeyX"], Assert.IsType<Controls>(await Invoke("controls", "snes")).Ports[0].Bindings["A"]);
+        await Invoke("saveControls", "snes", null, B);
+        Assert.False(Assert.IsType<Controls>(await Invoke("controls", "snes", B)).Own);
+        await Assert.ThrowsAsync<ArgumentException>(() => Invoke("saveControls", "ps2", ports, B));
+        await Assert.ThrowsAsync<ArgumentException>(() => Invoke("saveControls", "snes", null));
+    }
+
+    [Fact]
     public async Task O_codigo_fonte_e_o_da_versao_integrada()
     {
         await Invoke("openSourcePage", "ps3");

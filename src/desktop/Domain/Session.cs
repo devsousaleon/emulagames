@@ -34,4 +34,5 @@ internal sealed record Session
     // Started from TV mode: the app stays fullscreen from the launch until the game ends.
     public bool Tv { get; init; }
     public string? Detail { get; init; }
+    public string? Notice { get; init; }
 }

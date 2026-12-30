@@ -5,6 +5,9 @@ namespace EmulaGames.Infrastructure.Consoles;
 
 internal static class ConsoleLaunch
 {
+    private const string PreparationNotice =
+        "Primeira abertura deste jogo: o RPCS3 prepara os arquivos por alguns minutos, e a imagem pode ficar parada. Nas próximas vezes, o jogo abre mais rápido.";
+
     public static LaunchPlan Plan(Settings settings, string data, string console, string mode, string? gamePath = null, string? name = null,
         IReadOnlyDictionary<string, BundledEmulator>? emulators = null)
     {
@@ -23,6 +26,7 @@ internal static class ConsoleLaunch
 
         var installation = new Installation(original, Paths.Directory(original));
         string[] arguments = [];
+        string? notice = null;
         if (console == Platforms.Ps2)
         {
             var bios = Ps2Bios.Discover(settings.Ps2BiosDirectory);
@@ -42,7 +46,11 @@ internal static class ConsoleLaunch
             Rpcs3.ApplyGeneral(data, folder, settings);
             Rpcs3.ApplyHotkeys(data, folder, settings);
             Rpcs3.SyncGames(data, folder, ConsoleCatalog.Scan(settings, Platforms.Ps3, folder));
-            if (gamePath is not null) arguments = ["--no-gui", gamePath];
+            if (gamePath is not null)
+            {
+                arguments = ["--no-gui", gamePath];
+                if (!Rpcs3.IsPrepared(folder, gamePath)) notice = PreparationNotice;
+            }
         }
         else
         {
@@ -54,7 +62,7 @@ internal static class ConsoleLaunch
             Platform = console, Mode = mode, Application = emulator, Installation = installation, Arguments = arguments,
             Label = name ?? (gamePath is not null ? Paths.Stem(gamePath) : mode == LaunchModes.Bios ? "Menu da BIOS" : "Interface do " + emulator),
             GameId = gamePath is null ? null : Paths.GameId(console, gamePath),
-            PauseUnfocused = settings.Choices(console).PauseUnfocused == true,
+            PauseUnfocused = settings.Choices(console).PauseUnfocused == true, Notice = notice,
         };
     }
 }

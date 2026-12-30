@@ -186,6 +186,15 @@ internal sealed class GameSessions(
         }
     }
 
+    // Runs a task that cannot happen together with a game.
+    public async Task Reserve(Func<Task> work)
+    {
+        if (Active) throw new InvalidOperationException("Encerre a sessão atual para continuar.");
+        launching = true;
+        try { await work(); }
+        finally { launching = false; }
+    }
+
     public async Task Launch(Func<Task<LaunchPlan>> prepare, bool tv = false)
     {
         if (Active) throw new InvalidOperationException("Encerre a sessão atual para abrir outra.");
@@ -205,7 +214,7 @@ internal sealed class GameSessions(
         state.Session = new()
         {
             Console = plan.Platform, Label = plan.Label, Phase = SessionPhases.Starting, DisplayMode = display, DirectWindow = plan.DirectWindow,
-            Maximized = window.IsMaximized, Fullscreen = !plan.DirectWindow && window.IsFullscreen, Tv = tv,
+            Maximized = window.IsMaximized, Fullscreen = !plan.DirectWindow && window.IsFullscreen, Tv = tv, Notice = plan.Notice,
         };
         state.Notice = "";
         publish();
@@ -267,7 +276,8 @@ internal sealed class GameSessions(
         try { await delay(CloseTimeout, cancellation); }
         catch (OperationCanceledException) { return; }
         if (running == tracked && tracked.Phase == SessionPhases.Closing)
-            PatchSession(previous, "Se houver uma confirmação aberta, conclua a ação na janela do jogo.");
+            PatchSession(previous, state.Session?.Notice is null ? "Se houver uma confirmação aberta, conclua a ação na janela do jogo."
+                : "O jogo ainda está sendo preparado e será encerrado ao fim desta etapa.");
     }
 
     public void Attach()

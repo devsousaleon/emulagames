@@ -35,6 +35,8 @@ export interface DesktopApi {
   setBios(file: string): Promise<void>;
   openPs3FirmwarePage(): Promise<void>;
   addDirectory(platform: PlatformId): Promise<void>;
+  /** Asks for the file and only ends when the firmware is ready. */
+  installPs3Firmware(): Promise<void>;
   removeDirectory(platform: PlatformId, directory: string): Promise<void>;
   choosePcExecutable(gameId: string): Promise<void>;
   launchPcGame(gameId: string, tv?: boolean): Promise<void>;

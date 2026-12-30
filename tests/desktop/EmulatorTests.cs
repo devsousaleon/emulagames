@@ -208,7 +208,8 @@ public sealed class EmulatorTests : IDisposable
         var preferences = File.ReadAllText(folder["antigo", "GuiConfigs", "CurrentSettings.ini"]);
         Assert.Contains("currentStylesheet=Escuro", preferences);
         Assert.Contains("checkUpdateStart = false", preferences);
-        Assert.Contains("[main_window]\r\nconfirmationBoxExitGame = false", preferences);
+        Assert.Contains("confirmationBoxExitGame = false", preferences);
+        Assert.Contains("infoBoxEnabledWelcome = false", preferences);
         Assert.Equal("do usuário", File.ReadAllText(folder["antigo", "GuiConfigs", "config_database.dat"]));
         Assert.True(File.Exists(folder["antigo", "config", "input_configs", "gamecontrollerdb.txt"]));
         Assert.False(Directory.Exists(folder["dados", "rpcs3"]));
@@ -222,6 +223,28 @@ public sealed class EmulatorTests : IDisposable
         plan = Plan(external);
         Assert.Equal(external.Ps3Executable, plan.Installation.Executable);
         Assert.Empty(plan.Installation.Environment);
+    }
+
+    [Fact]
+    public async Task O_firmware_precisa_ser_um_arquivo_da_PlayStation()
+    {
+        var file = folder.Write("PS3UPDAT.PUP", "outro arquivo");
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Rpcs3.InstallFirmware(new("ausente.exe", folder.Path), folder.Path, file));
+        Assert.Contains("não é um firmware", error.Message);
+    }
+
+    [Fact]
+    public void Um_jogo_de_PS3_sem_cache_ainda_precisa_ser_preparado()
+    {
+        var game = folder.Write(@"jogo\PS3_GAME\USRDIR\EBOOT.BIN");
+        Assert.True(Rpcs3.IsPrepared(folder["rpcs3"], game));
+        File.WriteAllBytes(folder["jogo", "PS3_GAME", "PARAM.SFO"], CatalogTests.Sfo("Jogo", "BLUS12345"));
+        Assert.False(Rpcs3.IsPrepared(folder["rpcs3"], game));
+        // The preparation was interrupted.
+        folder.Write(@"rpcs3\cache\BLUS12345\ppu-abc-EBOOT.BIN\a.obj");
+        Assert.False(Rpcs3.IsPrepared(folder["rpcs3"], game));
+        folder.Write(@"rpcs3\cache\BLUS12345\ppu-abc-EBOOT.BIN\spu-safe-v1-tane.dat");
+        Assert.True(Rpcs3.IsPrepared(folder["rpcs3"], game));
     }
 
     [Fact]

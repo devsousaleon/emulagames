@@ -15,7 +15,7 @@ internal sealed class LibrarySources(IReadOnlyDictionary<string, string> bundled
         var folder = Ps3Folder(settings);
         return new Installations(
             Platforms.Consoles.ToDictionary(id => id, id => settings.UsesBundled(id, bundled) || File.Exists(settings.Executable(id))),
-            File.Exists(Path.Combine(folder, "dev_flash", "vsh", "module", "vsh.self")), folder);
+            Rpcs3.HasFirmware(folder), folder);
     });
 
     public Task<IReadOnlyList<BiosOption>> DiscoverBios(string directory) => Task.Run(() => Ps2Bios.Discover(directory));
