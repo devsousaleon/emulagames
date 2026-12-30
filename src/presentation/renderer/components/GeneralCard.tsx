@@ -1,0 +1,61 @@
+import { Box, Card, MenuItem, TextField, Typography } from '@mui/material';
+import type { DesktopApi } from '../../../shared/desktop-api';
+import { consoleIds } from '../../../domain/games';
+import type { ConsoleId } from '../../../domain/games';
+import { noChoices } from '../../../domain/settings';
+import type { GeneralChoices, Settings } from '../../../domain/settings';
+import { platformNames } from '../app/games';
+import type { Run } from '../integration/useDesktopState';
+
+type Option = { value: number | boolean; label: string };
+
+const volumes = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 125, 150, 200];
+const rows: { key: keyof GeneralChoices; label: string; detail: string; options: Option[] }[] = [
+  { key: 'volume', label: 'Volume', detail: 'Acima de 100%, o som pode distorcer.', options: volumes.map(value => ({ value, label: value + '%' })) },
+  { key: 'muted', label: 'Som ao abrir', detail: 'Escolha se o jogo começa mudo.', options: [{ value: false, label: 'Com som' }, { value: true, label: 'Sem som' }] },
+  { key: 'stretch', label: 'Formato da imagem', detail: 'Preencher pode deformar a imagem.', options: [{ value: false, label: 'Proporção normal' }, { value: true, label: 'Preencher' }] },
+  { key: 'vsync', label: 'Sincronia vertical', detail: 'Evita cortes na imagem e pode atrasar os comandos.', options: [{ value: true, label: 'Ligada' }, { value: false, label: 'Desligada' }] },
+];
+
+export function GeneralCard({ settings, disabled, run, desktop }: { settings: Settings; disabled: boolean; run: Run; desktop?: DesktopApi }) {
+  const columns: { id: ConsoleId | null; name: string; inherit: string }[] = [
+    { id: null, name: 'Todos', inherit: 'Padrão do emulador' },
+    ...consoleIds.map(id => ({ id, name: platformNames[id], inherit: 'Igual a Todos' })),
+  ];
+  return <Card component="section" aria-labelledby="general-title" sx={{ mb: 2, px: 3, py: 2.5 }}>
+    <Typography id="general-title" variant="h2">Som e imagem</Typography>
+    <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+      Escolha uma vez para todos os consoles ou mude só em um. Vale a partir da próxima abertura de um jogo.
+    </Typography>
+    <Box sx={{ overflowX: 'auto', mt: 1.5 }}>
+      <Box component="table" sx={{ width: '100%', minWidth: 780, borderCollapse: 'collapse', '& th, & td': { py: 1, pr: 1.25, textAlign: 'left', borderTop: 1, borderColor: 'divider' }, '& thead th': { border: 0, fontSize: 12 } }}>
+        <thead><tr><td/>{columns.map(({ name }) => <th key={name} scope="col">{name}</th>)}</tr></thead>
+        <tbody>
+          {rows.map(({ key, label, detail, options }) => <tr key={key}>
+            <Box component="th" scope="row" sx={{ width: '26%' }}>
+              <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{label}</Typography>
+              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 400 }}>{detail}</Typography>
+            </Box>
+            {columns.map(({ id, name, inherit }) => {
+              const choices = (id ? settings.consoleGeneral[id] : settings.general) ?? noChoices;
+              return <td key={name}>
+                <TextField select fullWidth size="small" disabled={disabled} value={String(choices[key])}
+                  slotProps={{ htmlInput: { 'aria-label': label + ', ' + name }, input: { sx: { fontSize: 13 } } }}
+                  onChange={event => {
+                    const value = options.find(option => String(option.value) === event.target.value)?.value ?? null;
+                    run(() => desktop!.setGeneral(id, { ...choices, [key]: value }));
+                  }}>
+                  <MenuItem value="null">{inherit}</MenuItem>
+                  {options.map(option => <MenuItem key={String(option.value)} value={String(option.value)}>{option.label}</MenuItem>)}
+                </TextField>
+              </td>;
+            })}
+          </tr>)}
+        </tbody>
+      </Box>
+    </Box>
+    <Typography variant="caption" component="p" sx={{ mt: 1, color: 'text.secondary' }}>
+      Um jogo de PS2 ou PS3 com configuração própria no emulador continua com a dele.
+    </Typography>
+  </Card>;
+}

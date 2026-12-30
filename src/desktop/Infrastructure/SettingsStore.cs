@@ -83,6 +83,9 @@ internal sealed class SettingsStore(string settingsFile, string home, string doc
             GameDisplayModes = Members(saved, "gameDisplayModes")
                 .Where(entry => entry.Value.ValueKind == JsonValueKind.String && DisplayModes.All.Contains(entry.Value.GetString()))
                 .ToDictionary(entry => entry.Key, entry => entry.Value.GetString()!),
+            General = Choices(saved, "general"),
+            ConsoleGeneral = saved.TryGetProperty("consoleGeneral", out var own) && own.ValueKind == JsonValueKind.Object
+                ? Platforms.Consoles.Where(id => own.TryGetProperty(id, out _)).ToDictionary(id => id, id => Choices(own, id)) : defaults.ConsoleGeneral,
             Favorites = [.. Strings(saved, "favorites").Where(IsGameId).Distinct()],
             PlayStats = Members(saved, "playStats")
                 .Select(entry => (entry.Key, Record: Record(entry.Value)))
@@ -98,6 +101,20 @@ internal sealed class SettingsStore(string settingsFile, string home, string doc
             }
         }
         return settings;
+    }
+
+    private static GeneralChoices Choices(JsonElement parent, string key)
+    {
+        if (!parent.TryGetProperty(key, out var value) || value.ValueKind != JsonValueKind.Object) return new();
+        var choices = new GeneralChoices
+        {
+            Volume = value.TryGetProperty("volume", out var volume) && volume.ValueKind == JsonValueKind.Number && volume.TryGetInt32(out var number) ? number : null,
+            Muted = Flag("muted"), Stretch = Flag("stretch"), Vsync = Flag("vsync"),
+        };
+        return choices.IsValid() ? choices : choices with { Volume = null };
+
+        bool? Flag(string name) =>
+            value.TryGetProperty(name, out var item) && item.ValueKind is JsonValueKind.True or JsonValueKind.False ? item.GetBoolean() : null;
     }
 
     private static bool IsGameId(string id) => Regex.IsMatch(id, @"^[0-9a-f]{24}\z");

@@ -57,6 +57,7 @@ internal sealed class DesktopActions
         On("pickSetting", args => PickSetting(Text(args, 0)));
         On("useBundled", args => UseBundled(Text(args, 0)));
         On("openSourcePage", args => OpenSourcePage(Text(args, 0)));
+        On("setGeneral", SetGeneral);
         On("setBios", args => SetBios(Text(args, 0)));
         actions["controls"] = async args =>
         {
@@ -176,6 +177,15 @@ internal sealed class DesktopActions
         var bundled = settings.UsesBundled(Platforms.Ps3, state.Bundled);
         if (!bundled && !File.Exists(settings.Ps3Executable)) throw new InvalidOperationException("Selecione o executável do RPCS3 em Configurações.");
         return Rpcs3.Folder(settings, userData, bundled);
+    }
+
+    private async Task SetGeneral(JsonElement args)
+    {
+        var console = Text(args, 0);
+        var choices = args.GetArrayLength() > 1 && args[1].ValueKind == JsonValueKind.Object ? args[1].Deserialize<GeneralChoices>(Fields) : null;
+        if (choices is null || !choices.IsValid() || (console is not null && !Platforms.Consoles.Contains(console))) throw new ArgumentException("Configuração inválida.");
+        await library.SaveSettings(settings => settings.WithGeneral(console, choices));
+        publish();
     }
 
     private async Task SetBios(string? file)

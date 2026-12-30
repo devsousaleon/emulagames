@@ -137,6 +137,18 @@ public sealed class DesktopActionsTests : IDisposable
     }
 
     [Fact]
+    public async Task Som_e_imagem_valem_para_todos_ou_para_um_console()
+    {
+        await InvokeDuringWrite("setGeneral", null, new { volume = 70, muted = (bool?)null, stretch = true, vsync = (bool?)null });
+        await InvokeDuringWrite("setGeneral", "ps3", new { volume = 20 });
+        Assert.Equal(new GeneralChoices { Volume = 70, Stretch = true }, state.Settings.General);
+        Assert.Equal(new GeneralChoices { Volume = 20, Stretch = true }, state.Settings.Choices(Platforms.Ps3));
+        await Assert.ThrowsAsync<ArgumentException>(() => Invoke("setGeneral", "pc", new { volume = 70 }));
+        await Assert.ThrowsAsync<ArgumentException>(() => Invoke("setGeneral", null, new { volume = 201 }));
+        await Assert.ThrowsAsync<ArgumentException>(() => Invoke("setGeneral", "ps2"));
+    }
+
+    [Fact]
     public async Task Trocar_a_BIOS_o_emulador_e_as_pastas_preserva_gravacoes_pendentes()
     {
         state.Bios = [new("x.bin", "X")];

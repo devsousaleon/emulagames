@@ -1,4 +1,4 @@
-import type { PlatformId } from './games';
+import type { ConsoleId, PlatformId } from './games';
 import type { DisplayMode } from './session';
 
 export interface BiosOption {
@@ -14,6 +14,16 @@ export interface PlayRecord {
 export const startModes = ['desktop', 'tv', 'auto'] as const;
 export type StartMode = typeof startModes[number];
 
+/** An empty choice keeps the one made for all the consoles or, there, the value of the emulator. */
+export interface GeneralChoices {
+  volume: number | null;
+  muted: boolean | null;
+  stretch: boolean | null;
+  vsync: boolean | null;
+}
+
+export const noChoices: GeneralChoices = { volume: null, muted: null, stretch: null, vsync: null };
+
 export interface Settings {
   startMode: StartMode;
   ps2Executable: string;
@@ -25,6 +35,8 @@ export interface Settings {
   gameDirectories: Record<PlatformId, string[]>;
   pcExecutables: Record<string, string>;
   gameDisplayModes: Record<string, DisplayMode>;
+  general: GeneralChoices;
+  consoleGeneral: Partial<Record<ConsoleId, GeneralChoices>>;
   favorites: string[];
   playStats: Record<string, PlayRecord>;
 }

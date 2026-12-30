@@ -1,6 +1,6 @@
 import type { ControllerPort, Controls, ControlsConsole } from '../domain/controls';
 import type { ConsoleId, LibraryGame, PlatformId } from '../domain/games';
-import type { BiosOption, ReplaceableConsole, SettingKey, Settings, StartMode } from '../domain/settings';
+import type { BiosOption, GeneralChoices, ReplaceableConsole, SettingKey, Settings, StartMode } from '../domain/settings';
 import type { DisplayMode, LaunchMode, Session, Viewport, WindowAction } from '../domain/session';
 import type { UpdateStatus } from '../domain/update';
 
@@ -29,6 +29,8 @@ export interface DesktopApi {
   openSourcePage(console: ReplaceableConsole): Promise<void>;
   controls(console: ControlsConsole): Promise<Controls>;
   saveControls(console: ControlsConsole, ports: ControllerPort[]): Promise<void>;
+  /** Without a console, the choices are for all of them. */
+  setGeneral(console: ConsoleId | null, choices: GeneralChoices): Promise<void>;
   setBios(file: string): Promise<void>;
   openPs3FirmwarePage(): Promise<void>;
   addDirectory(platform: PlatformId): Promise<void>;

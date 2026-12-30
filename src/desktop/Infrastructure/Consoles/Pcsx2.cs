@@ -22,6 +22,13 @@ internal static class Pcsx2
             .Where(path => Paths.IsAbsolute(path) && Directory.Exists(path))];
     }
 
+    internal static string? GetSetting(string ini, string section, string key)
+    {
+        var lines = Regex.Split(ini, @"\r?\n");
+        return lines.SkipWhile(line => line.Trim() != "[" + section + "]").Skip(1).TakeWhile(line => !Regex.IsMatch(line, @"^\[.*\]\s*\z"))
+            .Where(line => line.Contains('=') && line.Split('=')[0].Trim() == key).Select(line => line.Substring(line.IndexOf('=') + 1).Trim()).FirstOrDefault();
+    }
+
     internal static string SetSetting(string ini, string section, string key, string value)
     {
         var row = key + " = " + value;
@@ -129,7 +136,20 @@ internal static class Pcsx2
         }
 
         var iniPath = Path.Combine(iniFolder, "PCSX2.ini");
-        Files.WriteAtomic(iniPath, Configure(Files.ReadOptional(iniPath, Files.Utf8) ?? "", settings, playing));
+        var ini = Configure(Files.ReadOptional(iniPath, Files.Utf8) ?? "", settings, playing);
+        GeneralOptions.Apply(data, Platforms.Ps2, "", settings, option =>
+        {
+            var (section, name) = GeneralOptions.Split(option);
+            return GetSetting(ini, section, name);
+        }, changes =>
+        {
+            foreach (var change in changes)
+            {
+                var (section, name) = GeneralOptions.Split(change.Key);
+                ini = SetSetting(ini, section, name, change.Value);
+            }
+        });
+        Files.WriteAtomic(iniPath, ini);
         return installation;
     }
 }

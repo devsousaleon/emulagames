@@ -10,6 +10,19 @@ internal static class StartModes
     public static readonly IReadOnlyList<string> All = [Desktop, Tv, Auto];
 }
 
+// An empty choice keeps what comes from the level above: the choice for all the consoles, or the emulator itself.
+internal sealed record GeneralChoices
+{
+    public const int MaximumVolume = 200;
+
+    public int? Volume { get; init; }
+    public bool? Muted { get; init; }
+    public bool? Stretch { get; init; }
+    public bool? Vsync { get; init; }
+
+    public bool IsValid() => Volume is null or (>= 0 and <= MaximumVolume);
+}
+
 internal sealed record Settings
 {
     public string StartMode { get; init; } = StartModes.Desktop;
@@ -24,6 +37,8 @@ internal sealed record Settings
         Platforms.All.ToDictionary(id => id, _ => (IReadOnlyList<string>)[]);
     public IReadOnlyDictionary<string, string> PcExecutables { get; init; } = new Dictionary<string, string>();
     public IReadOnlyDictionary<string, string> GameDisplayModes { get; init; } = new Dictionary<string, string>();
+    public GeneralChoices General { get; init; } = new();
+    public IReadOnlyDictionary<string, GeneralChoices> ConsoleGeneral { get; init; } = new Dictionary<string, GeneralChoices>();
     public IReadOnlyList<string> Favorites { get; init; } = [];
     public IReadOnlyDictionary<string, PlayRecord> PlayStats { get; init; } = new Dictionary<string, PlayRecord>();
 
@@ -47,6 +62,24 @@ internal sealed record Settings
         Platforms.Ps3 => this with { Ps3External = false },
         _ => throw new ArgumentException("Console inválido."),
     };
+
+    public GeneralChoices Choices(string console)
+    {
+        if (!ConsoleGeneral.TryGetValue(console, out var own)) return General;
+        return new()
+        {
+            Volume = own.Volume ?? General.Volume, Muted = own.Muted ?? General.Muted, Stretch = own.Stretch ?? General.Stretch, Vsync = own.Vsync ?? General.Vsync,
+        };
+    }
+
+    // Without a console, the choices are for all of them.
+    public Settings WithGeneral(string? console, GeneralChoices choices)
+    {
+        if (console is null) return this with { General = choices };
+        var changed = ConsoleGeneral.ToDictionary(entry => entry.Key, entry => entry.Value);
+        changed[console] = choices;
+        return this with { ConsoleGeneral = changed };
+    }
 
     public Settings WithDirectories(string platform, IReadOnlyList<string> directories)
     {

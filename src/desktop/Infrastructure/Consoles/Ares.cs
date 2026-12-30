@@ -1,4 +1,5 @@
 using EmulaGames.Application;
+using EmulaGames.Domain;
 
 namespace EmulaGames.Infrastructure.Consoles;
 
@@ -22,12 +23,12 @@ internal static class Ares
         Files.CopyNew(source, target);
     }
 
-    public static (Installation Installation, string[] Arguments) Prepare(string data, BundledEmulator bundled, string? gamePath)
+    public static (Installation Installation, string[] Arguments) Prepare(string data, Settings settings, BundledEmulator bundled, string? gamePath)
     {
         var program = bundled.Install(data, "ares.exe");
-        var settings = Path.Combine(data, "ares", "settings.bml");
-        Directory.CreateDirectory(Path.GetDirectoryName(settings));
-        if (!File.Exists(settings)) Files.WriteAtomic(settings, InitialSettings);
+        var file = Path.Combine(data, "ares", "settings.bml");
+        Directory.CreateDirectory(Path.GetDirectoryName(file));
+        if (!File.Exists(file)) Files.WriteAtomic(file, InitialSettings);
 
         var overrides = new Dictionary<string, string>
         {
@@ -36,8 +37,10 @@ internal static class Ares
             ["Video/AdaptiveSizing"] = "false", ["Input/Driver"] = "SDL", ["Input/Defocus"] = "Block",
         };
         foreach (var item in AresControls.Settings(data, SdlControllers.Connected(Paths.Directory(program)))) overrides[item.Key] = item.Value;
+        // ares returns to the values of its own file when it closes.
+        foreach (var item in GeneralOptions.Wanted(Platforms.Snes, settings.Choices(Platforms.Snes))) overrides[item.Key] = item.Value;
 
-        string[] arguments = ["--settings-file", settings, .. overrides.SelectMany(item => new[] { "--setting", item.Key + "=" + item.Value })];
+        string[] arguments = ["--settings-file", file, .. overrides.SelectMany(item => new[] { "--setting", item.Key + "=" + item.Value })];
         if (gamePath is not null)
         {
             ImportSave(data, gamePath);
