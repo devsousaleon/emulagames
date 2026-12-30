@@ -25,10 +25,10 @@ export interface DesktopApi {
   addDirectory(platform: PlatformId): Promise<void>;
   removeDirectory(platform: PlatformId, directory: string): Promise<void>;
   choosePcExecutable(gameId: string): Promise<void>;
-  launchPcGame(gameId: string): Promise<void>;
+  launchPcGame(gameId: string, tv?: boolean): Promise<void>;
   toggleFavorite(gameId: string): Promise<void>;
   showInFolder(gameId: string): Promise<void>;
-  launch(consoleId: ConsoleId, mode: LaunchMode, gameId?: string): Promise<void>;
+  launch(consoleId: ConsoleId, mode: LaunchMode, gameId?: string, tv?: boolean): Promise<void>;
   chooseGame(consoleId: ConsoleId, directory: boolean): Promise<void>;
   stop(): Promise<void>;
   detach(): Promise<void>;

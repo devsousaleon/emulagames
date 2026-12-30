@@ -123,9 +123,9 @@ export function registerDesktopHandlers({
     await saveSettings(settings => ({ ...settings, pcExecutables: { ...settings.pcExecutables, [game.id]: file } }));
     await refresh();
   });
-  register('launch-pc', id => {
+  register('launch-pc', (id, tv) => {
     const game = getPcGame(id);
-    return sessions.launch(() => planPcLaunch(game));
+    return sessions.launch(() => planPcLaunch(game), tv === true);
   });
   register('toggle-favorite', async id => {
     const game = state.games.find(item => item.id === id);
@@ -142,11 +142,11 @@ export function registerDesktopHandlers({
     if (!game) throw new Error('O jogo não consta na biblioteca atual.');
     shell.showItemInFolder(game.console === 'pc' ? game.executable ?? game.path : game.path);
   });
-  register('launch', async (id, mode, gameId) => {
+  register('launch', async (id, mode, gameId, tv) => {
     if (!isConsole(id) || !isMode(mode)) throw new Error('Modo de inicialização inválido.');
     const game = state.games.find(item => item.console === id && item.id === gameId);
     if (mode === 'game' && !game) throw new Error('O jogo não consta na biblioteca atual.');
-    await sessions.launch(() => planConsoleLaunch(state.settings, userData, id, mode, game?.path, game?.name));
+    await sessions.launch(() => planConsoleLaunch(state.settings, userData, id, mode, game?.path, game?.name), tv === true);
   });
   register('choose-game', async (id, directory) => {
     if (!isConsole(id) || typeof directory !== 'boolean' || (id !== 'ps3' && directory)) throw new Error('Escolha inválida.');

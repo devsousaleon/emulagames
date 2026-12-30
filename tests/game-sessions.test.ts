@@ -17,9 +17,10 @@ const plan = (executable = 'jogo.exe', cwd = '.'): LaunchPlan => ({
 function setup(runtime: GameRuntime) {
   const state = makeState();
   const saved = { seconds: 0 };
+  const screen = { fullscreen: false, minimized: false, focused: 0 };
   const window = {
-    isMinimized: () => false, isMaximized: () => false, isFullScreen: () => false,
-    minimize() {}, maximize() {}, unmaximize() {}, setFullScreen() {},
+    isMinimized: () => screen.minimized, isMaximized: () => false, isFullScreen: () => screen.fullscreen,
+    minimize() {}, maximize() {}, unmaximize() {}, setFullScreen(value: boolean) { screen.fullscreen = value; }, focus() { screen.focused++; },
   };
   const library = createGameLibrary(state, {
     async save(settings) {
@@ -31,7 +32,7 @@ function setup(runtime: GameRuntime) {
     discoverBios: async () => [], scanConsoles: async () => [], scanPc: async () => [],
   }, () => {});
   const sessions = createGameSessions(state, window, runtime, library.saveSettings, () => {});
-  return { state, sessions, saved };
+  return { state, sessions, saved, screen };
 }
 
 function fakeRuntime() {
@@ -112,4 +113,76 @@ test('jogo que termina durante o fechamento não conta o tempo em dobro', async 
   await release;
   assert.equal(state.session, null);
   assert.equal(saved.seconds, 60);
+});
+
+test('jogo aberto pelo Modo TV mantém a tela cheia até terminar e devolve o foco', async () => {
+  const fake = fakeRuntime();
+  const { state, sessions, screen } = setup(fake.runtime);
+  screen.fullscreen = true;
+  await sessions.launch(async () => plan(), true);
+  assert.equal(fake.sent.at(-1), 'viewport fullscreen');
+  for (const line of ['starting', 'waiting', 'embedded']) {
+    fake.line(line);
+    assert.equal(screen.fullscreen, true, line);
+    assert.equal(state.session?.tv, true, line);
+  }
+  assert.equal(screen.focused, 0);
+  fake.line('ended');
+  assert.equal(state.session, null);
+  assert.equal(screen.fullscreen, true);
+  assert.equal(screen.focused, 1);
+});
+
+test('F11 devolve a janela, que não volta sozinha à tela cheia', async () => {
+  const fake = fakeRuntime();
+  const { state, sessions, screen } = setup(fake.runtime);
+  await sessions.launch(async () => plan(), true);
+  assert.equal(screen.fullscreen, true);
+  fake.line('embedded');
+  fake.line('leave-fullscreen');
+  assert.equal(screen.fullscreen, false);
+  assert.equal(state.session?.tv, false);
+  fake.line('starting');
+  fake.line('embedded');
+  assert.equal(screen.fullscreen, false);
+});
+
+test('jogo destacado sai da tela cheia do Modo TV', async () => {
+  const fake = fakeRuntime();
+  const { state, sessions, screen } = setup(fake.runtime);
+  await sessions.launch(async () => plan(), true);
+  fake.line('external');
+  assert.equal(screen.fullscreen, false);
+  assert.equal(state.session?.tv, false);
+});
+
+test('jogo em janela direta aberto pelo Modo TV recupera a tela cheia depois de minimizar', async () => {
+  const fake = fakeRuntime();
+  const { state, sessions, screen } = setup(fake.runtime);
+  screen.fullscreen = true;
+  await sessions.launch(async () => ({ ...plan(), directWindow: true }), true);
+  assert.equal(fake.sent.at(-1), 'viewport fullscreen');
+  fake.line('embedded');
+  assert.equal(state.session?.fullscreen, true);
+  screen.minimized = true;
+  sessions.onMinimize();
+  assert.equal(fake.sent.at(-1), 'viewport');
+  screen.minimized = false;
+  sessions.onRestore();
+  assert.equal(fake.sent.at(-1), 'viewport fullscreen');
+  fake.line('leave-fullscreen');
+  assert.equal(state.session?.fullscreen, false);
+  assert.equal(screen.fullscreen, false);
+});
+
+test('jogo aberto pela área de trabalho continua saindo da tela cheia ao terminar', async () => {
+  const fake = fakeRuntime();
+  const { sessions, screen } = setup(fake.runtime);
+  await sessions.launch(async () => plan());
+  fake.line('embedded');
+  sessions.windowAction('toggle-fullscreen');
+  assert.equal(screen.fullscreen, true);
+  fake.line('ended');
+  assert.equal(screen.fullscreen, false);
+  assert.equal(screen.focused, 0);
 });

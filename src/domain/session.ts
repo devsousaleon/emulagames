@@ -21,6 +21,8 @@ export interface Session {
   windowSize?: { width: number; height: number };
   maximized: boolean;
   fullscreen: boolean;
+  // Started from TV mode: the app stays fullscreen from the launch until the game ends.
+  tv?: boolean;
   detail?: string;
 }
 
