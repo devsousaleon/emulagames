@@ -39,7 +39,7 @@ function createPortable(runtime, archive, launcher) {
     '/resource:' + join(brand, 'controller.ico') + ',EmulaGames.Icon',
     '/resource:' + join(brand, 'controller.png') + ',EmulaGames.Controller',
     '/resource:' + archive + ',EmulaGames.Runtime', '/out:' + launcher,
-    join(root, 'src/infrastructure/windows/native/portable-launcher/PortableLauncher.cs'),
+    join(root, 'src/native/portable-launcher/PortableLauncher.cs'),
   ], { stdio: 'inherit', windowsHide: true });
 }
 

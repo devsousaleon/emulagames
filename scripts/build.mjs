@@ -9,7 +9,7 @@ const web = process.argv.includes('--web');
 const output = join(root, web ? 'dist-web' : 'build-app/desktop');
 const renderer = 'src/presentation/renderer';
 const brand = join(root, renderer, 'assets/brand');
-const gameWindow = join(root, 'src/infrastructure/windows/native/game-window');
+const gameWindow = join(root, 'src/native/game-window');
 
 await mkdir(output, { recursive: true });
 await Promise.all([

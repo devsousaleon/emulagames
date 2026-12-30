@@ -520,7 +520,7 @@ internal sealed partial class WindowBridge
 
     private void Run()
     {
-        // A separate owned surface keeps Qt widgets above Chromium's compositor.
+        // A separate owned surface keeps Qt widgets above the page of the application.
         surface = CreateSurface();
         var input = new Thread(delegate() {
             string line;

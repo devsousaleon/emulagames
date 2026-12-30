@@ -191,7 +191,7 @@ internal static class PortableLauncher
         using (FileStream output = File.Create(archive))
         {
             CopyProgress(resource, output, resource.Length, 0, resource.Length, 2, 21,
-                "Preparando arquivos do Chromium", splash);
+                "Preparando os arquivos", splash);
         }
 
         string runtime = Path.Combine(directory, "app");
@@ -215,7 +215,7 @@ internal static class PortableLauncher
                 using (Stream source = entry.Open())
                 using (FileStream output = File.Create(target))
                     CopyProgress(source, output, entry.Length, done, total, 21, 49,
-                        "Extraindo Chromium e aplicação", splash);
+                        "Extraindo o EmulaGames", splash);
                 done += entry.Length;
             }
         }
@@ -228,7 +228,7 @@ internal static class PortableLauncher
         string updateRequest = Path.Combine(directory, "update.txt");
         start.EnvironmentVariables["EMULAGAMES_STARTUP_PROGRESS"] = progressFile;
         start.EnvironmentVariables["EMULAGAMES_UPDATE_REQUEST"] = updateRequest;
-        splash.Report(49, "Inicializando Chromium");
+        splash.Report(49, "Abrindo o EmulaGames");
         using (Process app = Process.Start(start))
         {
             app.WaitForExit();
