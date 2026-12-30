@@ -217,6 +217,7 @@ internal sealed partial class WindowBridge
     private Box LostBorders(DockedWindow window)
     {
         var borders = new Box();
+        // ares calculates them with this same function, which ignores the scale of the current monitor.
         if (console == "snes") AdjustWindowRect(ref borders, unchecked((uint)window.Style), false);
         return borders;
     }

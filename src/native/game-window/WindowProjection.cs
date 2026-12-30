@@ -177,15 +177,33 @@ internal sealed partial class WindowBridge
     {
         if (fullscreenWindow == null) return;
         SetOwner(surface, host);
+        if (console == "snes") SetWindowRgn(fullscreenWindow.Handle, IntPtr.Zero, true);
         Restore(fullscreenWindow, true);
         fullscreenWindow = null;
         dirty = true;
     }
 
+    [DllImport("user32.dll")] private static extern int SetWindowRgn(IntPtr hwnd, IntPtr region, bool redraw);
+    [DllImport("gdi32.dll")] private static extern IntPtr CreateRectRgn(int left, int top, int right, int bottom);
+    [DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr handle);
+
+    private static bool ClipWindow(IntPtr hwnd, int width, int height)
+    {
+        IntPtr region = CreateRectRgn(0, 0, width, height);
+        if (region == IntPtr.Zero) return false;
+        // Windows owns the region after it accepts it.
+        if (SetWindowRgn(hwnd, region, true) != 0) return true;
+        DeleteObject(region);
+        return false;
+    }
+
     private void PositionFullscreenGame(Box bounds)
     {
         if (dirty || DifferentBounds(bounds, fullscreenBounds)) {
-            SetWindowPos(active.Handle, IntPtr.Zero, bounds.Left, bounds.Top, bounds.Width, bounds.Height,
+            Box borders = LostBorders(active);
+            // The extra size must not appear on the next monitor.
+            if (borders.Width > 0 && !ClipWindow(active.Handle, bounds.Width, bounds.Height)) borders = new Box();
+            SetWindowPos(active.Handle, IntPtr.Zero, bounds.Left, bounds.Top, bounds.Width + borders.Width, bounds.Height + borders.Height,
                 Async | NoActivate | FrameChanged | NoZOrder | Show);
             fullscreenBounds = bounds;
             dirty = false;
