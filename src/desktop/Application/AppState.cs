@@ -12,6 +12,7 @@ internal sealed class AppState
     public IReadOnlyList<LibraryGame> Games { get; set; } = [];
     public IReadOnlyDictionary<string, bool> Installed { get; set; } = Platforms.Consoles.ToDictionary(id => id, _ => false);
     public bool Ps3Firmware { get; set; }
+    public Session? Session { get; set; }
     public string Notice { get; set; } = "";
     public string Version { get; set; } = "";
     public UpdateStatus Update { get; set; } = new("idle");
