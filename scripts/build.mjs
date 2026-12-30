@@ -15,7 +15,6 @@ await mkdir(output, { recursive: true });
 await Promise.all([
   copyFile(join(root, renderer, 'index.html'), join(output, 'index.html')),
   copyFile(join(brand, 'controller.png'), join(output, 'controller.png')),
-  copyFile(join(brand, 'controller.ico'), join(output, 'controller.ico')),
 ]);
 
 const frontend = {
@@ -44,23 +43,12 @@ if (web) {
   const framework = process.arch === 'ia32' ? 'Framework' : 'Framework64';
   const compiler = join(process.env.SystemRoot ?? 'C:/Windows', 'Microsoft.NET', framework, 'v4.0.30319', 'csc.exe');
   await stat(compiler);
-  await Promise.all([
-    build(frontend),
-    build({
-      absWorkingDir: root,
-      entryPoints: { main: 'src/presentation/desktop/main.ts', preload: 'src/presentation/desktop/preload.ts' },
-      bundle: true,
-      platform: 'node',
-      format: 'cjs',
-      target: 'node24',
-      external: ['electron'],
-      outExtension: { '.js': '.cjs' },
-      outdir: output,
-    }),
-  ]);
+  await build(frontend);
   execFileSync(compiler, [
     '/nologo', '/optimize+', '/target:exe', '/platform:anycpu',
     '/out:' + join(output, 'window-bridge.exe'), join(gameWindow, 'WindowBridge.cs'),
     join(gameWindow, 'WindowProjection.cs'), join(gameWindow, 'ProcessTree.cs'),
   ], { stdio: 'inherit', windowsHide: true });
+  // The project copies the interface and the bridge above to its own output.
+  execFileSync('dotnet', ['build', join(root, 'src/desktop'), '-c', 'Release', '--nologo', '-v', 'quiet'], { stdio: 'inherit', windowsHide: true });
 }

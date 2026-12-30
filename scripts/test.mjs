@@ -18,7 +18,6 @@ await build({
   format: 'cjs',
   target: 'node24',
   sourcemap: 'inline',
-  alias: { electron: './tests/electron-stub.ts' },
   outExtension: { '.js': '.cjs' },
   outdir: output,
 });

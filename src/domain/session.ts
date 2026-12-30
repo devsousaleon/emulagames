@@ -1,8 +1,7 @@
 import type { PlatformId } from './games';
 
 export type LaunchMode = 'menu' | 'bios' | 'game';
-export const displayModes = ['native', 'fit', 'stretch'] as const;
-export type DisplayMode = typeof displayModes[number];
+export type DisplayMode = 'native' | 'fit' | 'stretch';
 export type WindowAction = 'minimize' | 'toggle-maximize' | 'toggle-fullscreen';
 
 export interface Viewport {
@@ -24,12 +23,4 @@ export interface Session {
   // Started from TV mode: the app stays fullscreen from the launch until the game ends.
   tv?: boolean;
   detail?: string;
-}
-
-export function isMode(mode: unknown): mode is LaunchMode {
-  return mode === 'menu' || mode === 'bios' || mode === 'game';
-}
-
-export function isDisplayMode(mode: unknown): mode is DisplayMode {
-  return displayModes.some(item => item === mode);
 }

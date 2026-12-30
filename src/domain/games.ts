@@ -28,11 +28,3 @@ export interface PcGame {
 }
 
 export type LibraryGame = Game | PcGame;
-
-export function isConsole(id: unknown): id is ConsoleId {
-  return consoleIds.some(item => item === id);
-}
-
-export function isPlatform(id: unknown): id is PlatformId {
-  return platformIds.some(item => item === id);
-}

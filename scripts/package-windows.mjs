@@ -1,21 +1,18 @@
 import { execFileSync } from 'node:child_process';
-import { createRequire } from 'node:module';
-import { mkdir, mkdtemp, realpath, rename, rm, stat } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { cp, mkdir, mkdtemp, realpath, rename, rm, stat } from 'node:fs/promises';
+import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Arch, Platform, build } from 'electron-builder';
 
 if (process.platform !== 'win32' || process.arch !== 'x64') {
   throw new Error('Use Node.js x64 no Windows para gerar o executável portátil.');
 }
 
-const require = createRequire(import.meta.url);
 const root = await realpath(fileURLToPath(new URL('../', import.meta.url)));
 const buildDirectory = join(root, 'build-app');
 const releaseDirectory = join(root, 'dist');
 const brand = join(root, 'src/presentation/renderer/assets/brand');
-const { productName } = require('../package.json');
-const executable = productName + '.exe';
+const application = join(buildDirectory, 'dotnet/bin/EmulaGames.Desktop/release');
+const executable = 'EmulaGames.exe';
 
 function createPortable(runtime, archive, launcher) {
   const windows = process.env.SystemRoot ?? 'C:/Windows';
@@ -57,30 +54,18 @@ async function checkDirectory(path) {
 await checkDirectory(buildDirectory);
 await mkdir(buildDirectory, { recursive: true });
 const working = await mkdtemp(join(buildDirectory, 'portable-'));
-const packaged = join(working, 'packaged');
+const runtime = join(working, 'runtime');
 const prepared = join(working, 'publish');
 const previous = join(working, 'previous');
 let retainPrevious = false;
 
 try {
-  await build({
-    projectDir: root,
-    targets: Platform.WINDOWS.createTarget(['dir'], Arch.x64),
-    publish: 'never',
-    config: {
-      appId: 'local.emulagames.desktop',
-      directories: { output: packaged },
-      npmRebuild: false,
-      electronDist: dirname(require('electron')),
-      files: ['build-app/desktop/**/*', '!build-app/desktop/window-bridge.exe'],
-      extraResources: [{ from: 'build-app/desktop/window-bridge.exe', to: 'window-bridge.exe' }],
-      win: { executableName: productName, icon: join(brand, 'controller.ico'), signExecutable: false },
-    },
+  // Symbols and the controls for the other interface toolkit are not used by the application.
+  await cp(application, runtime, {
+    recursive: true,
+    filter: file => !file.endsWith('.pdb') && !file.endsWith('.Wpf.dll') && basename(file) !== 'runtimes',
   });
-  const runtime = join(packaged, 'win-unpacked');
-  await stat(join(runtime, executable));
-  await stat(join(runtime, 'resources', 'app.asar'));
-  await stat(join(runtime, 'resources', 'window-bridge.exe'));
+  for (const file of [executable, 'window-bridge.exe', 'WebView2Loader.dll', 'ui/index.html', 'ui/app.js']) await stat(join(runtime, file));
   await mkdir(prepared);
   createPortable(runtime, join(working, 'runtime.zip'), join(prepared, executable));
 

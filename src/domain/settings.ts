@@ -30,9 +30,3 @@ export interface Settings {
 
 export const executables = { ps2: 'ps2Executable', ps3: 'ps3Executable', snes: 'snesExecutable' } as const;
 export type SettingKey = typeof executables[ConsoleId] | 'ps2BiosDirectory';
-
-export function isStartMode(mode: unknown): mode is StartMode {
-  return startModes.some(item => item === mode);
-}
-
-export const settingKeys: SettingKey[] = [...Object.values(executables), 'ps2BiosDirectory'];

@@ -26,7 +26,7 @@ export function useDesktopState(desktop?: DesktopApi) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [startup, setStartup] = useState<StartupProgress>({ percent: 45, label: 'Inicializando Chromium' });
+  const [startup, setStartup] = useState<StartupProgress>({ percent: 45, label: 'Preparando a interface' });
 
   useEffect(() => {
     if (!desktop) return;
@@ -48,7 +48,7 @@ export function useDesktopState(desktop?: DesktopApi) {
   }, [desktop]);
 
   const reportError = (failure: Error) => {
-    setError(failure.message.replace(/^Error invoking remote method 'arcade:[^']+': Error: /, ''));
+    setError(failure.message);
   };
 
   const run: Run = action => {
