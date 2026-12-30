@@ -23,13 +23,13 @@
 | **Configurações** | **Modo claro** |
 | ![Configurações com aparência, atualização e diagnóstico das plataformas](docs/images/configuracoes.png) | ![Tela inicial no modo claro com a cor azul](docs/images/modo-claro.png) |
 
-As imagens usam uma biblioteca de demonstração. O PCSX2 e o ares acompanham o EmulaGames. Jogos, BIOS, firmware e o RPCS3, não.
+As imagens usam uma biblioteca de demonstração. Os emuladores acompanham o EmulaGames. Jogos, BIOS e firmware, não.
 
 ## Instalar
 
 1. Baixe `EmulaGames.exe` em [Releases](https://github.com/devsousaleon/emulagames/releases/latest).
 2. Guarde o arquivo em uma pasta em que você possa gravar, para que as atualizações funcionem, e abra-o. Não há instalador.
-3. Em **Configurações**, indique a BIOS do PS2, o RPCS3 e as pastas de jogos.
+3. Em **Configurações**, indique a BIOS do PS2 e as pastas de jogos. Para o PS3, instale também o firmware.
 
 O executável não tem assinatura digital, e o Windows pode mostrar um aviso na primeira abertura. A tela de abertura acompanha a extração dos arquivos, a abertura da interface e a leitura das configurações e do catálogo.
 
@@ -40,7 +40,7 @@ O EmulaGames usa o Microsoft Edge WebView2, que já vem no Windows 11 e na maior
 | Plataforma | Emulador | Formatos |
 | --- | --- | --- |
 | PlayStation 2 | PCSX2 (integrado) | `iso`, `chd`, `cso`, `zso`, `gz`, `bin`, `img`, `mdf`, `elf`, `dump` |
-| PlayStation 3 | RPCS3 | `iso`, `bin`, `elf`, `self` e pastas de disco com `PS3_GAME` |
+| PlayStation 3 | RPCS3 (integrado) | `iso`, `bin`, `elf`, `self` e pastas de disco com `PS3_GAME` |
 | Super Nintendo | ares (integrado) | `sfc`, `smc`, `fig`, `swc`, `zip` |
 | Windows | Nenhum | Executáveis `exe` |
 
@@ -49,9 +49,9 @@ O EmulaGames usa o Microsoft Edge WebView2, que já vem no Windows 11 e na maior
 Os caminhos abaixo são os padrões. Todos podem ser trocados em **Configurações**.
 
 - **PCSX2** 2.8.2 vem dentro do executável portátil. No primeiro uso de cada versão, o EmulaGames extrai o programa em `emulators` e copia os cartões de memória e as configurações para `pcsx2-backup-<versão>`, no perfil do aplicativo. As configurações, os cartões de memória e os saves ficam na subpasta `pcsx2`. Para usar uma instalação própria, clique em **Usar outro** em **Configurações → Instalações e BIOS**. **Usar o integrado** desfaz a escolha. Jogos e BIOS abrem só com a imagem, sem os menus do PCSX2, e **Encerrar** fecha a sessão sem pedir confirmação: salve no jogo antes. **Abrir emulador** continua mostrando a interface completa, com as configurações.
-- **Controles do PS2, do PS3 e do Super Nintendo** são escolhidos em **Configurações → Controles**, para dois jogadores. No PS2 e no Super Nintendo, cada jogador pode usar controle e teclado juntos. No PS3, cada um usa um controle ou o teclado. O PS3 requer um controle compatível com XInput. As demais opções, como zona morta e macros, ficam em **Abrir emulador**. No PS3, a tela altera o perfil global da instalação do RPCS3 e guarda o original ao lado dele, com o final `.emulagames-backup`. Perfis próprios de um jogo não mudam.
+- **Controles do PS2, do PS3 e do Super Nintendo** são escolhidos em **Configurações → Controles**, para dois jogadores. No PS2 e no Super Nintendo, cada jogador pode usar controle e teclado juntos. No PS3, cada um usa um controle ou o teclado. O PS3 requer um controle compatível com XInput. As demais opções, como zona morta e macros, ficam em **Abrir emulador**. No PS3, a tela altera o perfil global do RPCS3 e guarda o original ao lado dele, com o final `.emulagames-backup`. Perfis próprios de um jogo não mudam.
 - **BIOS do PS2** é detectada em `Desktop\Arquivos\emulador ps2\BIOS`. A seleção inicial é `scph39001.bin` (América do Norte). Em **Configurações**, é possível selecionar outra imagem detectada. **Iniciar BIOS** abre o menu do console e **Abrir emulador** abre a interface nativa do PCSX2 com a mesma BIOS configurada.
-- **RPCS3** usa o executável local em `Desktop\Arquivos\emulador ps3`, com o firmware e as configurações da instalação. **Abrir emulador** dá acesso aos menus nativos, inclusive à instalação de firmware. Se o firmware não for detectado, **Configurações** mostra o botão **Baixar firmware**, que abre o site oficial da PlayStation, e os passos para instalá-lo.
+- **RPCS3** 0.0.44-20806 vem dentro do executável portátil e é extraído em `emulators` no primeiro uso. Se já houver um RPCS3 no caminho configurado (o padrão é `Desktop\Arquivos\emulador ps3`), o integrado continua com os dados daquela pasta: firmware, saves, jogos instalados e configurações. Nada é copiado para outro lugar, por isso **não apague essa pasta**. Antes do primeiro uso de cada versão, as configurações e os dados dos usuários do PS3, com os saves, são copiados para `rpcs3-backup-<versão>`, no perfil do aplicativo. Sem uma instalação anterior, os dados ficam na subpasta `rpcs3` do perfil. **Configurações → Instalações e BIOS** mostra a pasta em uso e permite escolher outro RPCS3. O integrado não procura atualizações: as versões novas vêm com o EmulaGames. Os jogos abrem sem os menus, e **Encerrar** fecha a sessão sem pedir confirmação: salve no jogo antes. **Abrir emulador** dá acesso aos menus nativos, inclusive à instalação de firmware. Se o firmware não for detectado, **Configurações** mostra o botão **Baixar firmware**, que abre o site oficial da PlayStation, e os passos para instalá-lo.
 - **ares** 148 vem dentro do executável portátil e é extraído em `emulators` no primeiro uso. As configurações, os saves e os estados salvos ficam na subpasta `ares` do perfil. Os jogos abrem só com a imagem. **F2** salva o estado e **F4** o carrega, e **Abrir emulador** permite trocar essas teclas. Os botões dos jogadores vêm sempre de **Configurações → Controles**. Conecte o controle antes de abrir o jogo na primeira vez: o EmulaGames memoriza o modelo para as próximas. Na primeira abertura de cada jogo, o EmulaGames copia o save do ZSNES (`.srm`) que estiver ao lado da ROM ou na antiga subpasta `zsnes`. Os estados salvos do ZSNES não são compatíveis.
 - **Pastas de jogos** são aplicadas na próxima abertura do emulador. O PCSX2 recebe pastas recursivas no perfil do EmulaGames. O RPCS3 recebe os jogos externos identificados por número de série no arquivo `config/games.yml`.
 - **Biblioteca** permite filtrar por console, buscar jogos e abrir arquivos. Para PS3 também é possível abrir uma pasta de disco com `PS3_GAME`.
@@ -112,7 +112,7 @@ O repositório é público, e as atualizações não precisam de conta nem de c�
 
 ## Dados do aplicativo
 
-O perfil fica em `%APPDATA%\EmulaGames`, ou em `%APPDATA%\Estação Play` se essa pasta já existir. Ele guarda as preferências em `settings.json`, com uma cópia de segurança em `settings.json.bak`, os emuladores extraídos e os perfis do PCSX2 e do ares, com cartões de memória e saves. Trocar ou apagar o `EmulaGames.exe` não altera esses dados.
+O perfil fica em `%APPDATA%\EmulaGames`, ou em `%APPDATA%\Estação Play` se essa pasta já existir. Ele guarda as preferências em `settings.json`, com uma cópia de segurança em `settings.json.bak`, os emuladores extraídos e os perfis deles, com cartões de memória e saves. Os dados do RPCS3 podem estar em outra pasta, como descrito acima. Trocar ou apagar o `EmulaGames.exe` não altera esses dados.
 
 ## Desenvolver
 
@@ -134,7 +134,7 @@ npm run dev
 | `npm run build` | Compila em `build-app` |
 | `npm run build:windows` | Gera o executável portátil em `dist/EmulaGames.exe` |
 
-O primeiro `build:windows` baixa o PCSX2 (26 MB) e o ares (65 MB) das Releases oficiais, confere o SHA-256 e leva cerca de um minuto para compactá-los. O resultado fica em `.emulators` para as próximas compilações. A versão e o conteúdo do pacote são definidos em `scripts/emulators.mjs`. Com `npm start`, os emuladores integrados só aparecem se a variável `EMULAGAMES_PACKAGE` indicar o caminho completo de um `EmulaGames.exe` gerado.
+O primeiro `build:windows` baixa o PCSX2 (26 MB), o ares (65 MB) e o RPCS3 (37 MB) das Releases oficiais, confere o SHA-256 e leva alguns minutos para compactá-los. O resultado fica em `.emulators` para as próximas compilações. A versão e o conteúdo do pacote são definidos em `scripts/emulators.mjs`. Com `npm start`, os emuladores integrados só aparecem se a variável `EMULAGAMES_PACKAGE` indicar o caminho completo de um `EmulaGames.exe` gerado.
 
 As pastas `.emulators`, `build-app`, `dist` e `dist-web` são geradas pelos comandos e ficam fora do Git. Cada `build:windows` bem-sucedido substitui a pasta `dist`. A emulação e o acesso às instalações funcionam só no aplicativo Windows, e as atualizações, só no executável portátil.
 
@@ -150,6 +150,8 @@ O repositório das Releases é definido por `Repository` em `src/desktop/Infrast
 O PCSX2 é um programa separado, distribuído sem modificações no código sob a [GPL-3.0](https://github.com/PCSX2/pcsx2/blob/v2.8.2/COPYING.GPLv3). O pacote deixa de fora o atualizador, as bibliotecas de gravação de vídeo e as traduções que não são em português do Brasil. As licenças acompanham o programa em `docs`, e o código-fonte da versão incluída está em [PCSX2/pcsx2](https://github.com/PCSX2/pcsx2/tree/v2.8.2).
 
 O ares é distribuído sob a [licença ISC](https://github.com/ares-emulator/ares/blob/v148/LICENSE), sem modificações. O pacote leva só o que o Super Nintendo usa, sem os filtros de imagem e os dados dos outros consoles. A licença acompanha o programa em `LICENSE.txt`.
+
+O RPCS3 é um programa separado, distribuído sem modificações no código sob a [GPL-2.0](https://github.com/RPCS3/rpcs3/blob/43cc2751/LICENSE). O pacote deixa de fora os programas de teste e as traduções que não são em português do Brasil. A licença acompanha o programa em `LICENSE.txt`, e o código-fonte da versão incluída está em [RPCS3/rpcs3](https://github.com/RPCS3/rpcs3/tree/43cc2751).
 
 ### Estrutura
 
