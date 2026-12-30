@@ -31,7 +31,9 @@ As imagens usam uma biblioteca de demonstração. Jogos, BIOS, firmware e emulad
 2. Guarde o arquivo em uma pasta em que você possa gravar, para que as atualizações funcionem, e abra-o. Não há instalador.
 3. Em **Configurações**, indique os emuladores, a BIOS do PS2 e as pastas de jogos.
 
-O executável não tem assinatura digital, e o Windows pode mostrar um aviso na primeira abertura. A tela de abertura acompanha a extração dos arquivos, a inicialização do Chromium e a leitura das configurações e do catálogo.
+O executável não tem assinatura digital, e o Windows pode mostrar um aviso na primeira abertura. A tela de abertura acompanha a extração dos arquivos, a abertura da interface e a leitura das configurações e do catálogo.
+
+O EmulaGames usa o Microsoft Edge WebView2, que já vem no Windows 11 e na maioria das instalações do Windows 10. Se ele faltar, o programa oferece a página de download da Microsoft.
 
 ## Plataformas
 
@@ -113,7 +115,7 @@ O perfil fica em `%APPDATA%\EmulaGames`, ou em `%APPDATA%\Estação Play` se ess
 
 ## Desenvolver
 
-Requer Windows x64 e Node.js 24 ou superior. A versão em WebView2, ainda em migração, também requer o .NET SDK 10.
+Requer Windows x64, Node.js 24 ou superior e o .NET SDK 10.
 
 ```powershell
 npm ci
@@ -123,12 +125,11 @@ npm run dev
 | Comando | O que faz |
 | --- | --- |
 | `npm run dev` | Compila e abre o aplicativo |
-| `npm run dev:webview2` | Compila e abre a versão em WebView2, que vai substituir a do Electron |
 | `npm start` | Abre a última compilação |
 | `npm run web` | Serve a prévia da interface em `http://127.0.0.1:4173`; com `?demo`, usa uma biblioteca fictícia |
 | `npm run typecheck` | Verifica os tipos |
-| `npm test` | Executa os testes automatizados |
-| `npm run test:desktop` | Executa os testes da versão em WebView2 |
+| `npm test` | Executa os testes da interface |
+| `npm run test:desktop` | Executa os testes do aplicativo Windows |
 | `npm run build` | Compila em `build-app` |
 | `npm run build:windows` | Gera o executável portátil em `dist/EmulaGames.exe` |
 
@@ -139,20 +140,16 @@ As pastas `build-app`, `dist` e `dist-web` são geradas pelos comandos e ficam f
 1. Aumente `version` em `package.json` e execute `npm run build:windows`.
 2. Crie no GitHub uma Release com a tag `vX.Y.Z`, igual à versão, e anexe `dist/EmulaGames.exe` com esse mesmo nome. Rascunhos e pré-lançamentos são ignorados.
 
-O repositório das Releases é definido por `updateRepository` em `src/infrastructure/updates/github-releases.ts`.
+O repositório das Releases é definido por `Repository` em `src/desktop/Infrastructure/Updates/GitHubReleases.cs`.
 
 ### Estrutura
 
-- `src/domain` contém os modelos de jogos, configurações, sessões e atualizações. Essa camada é independente de React, Electron e Windows.
-- `src/application` coordena a atualização da biblioteca, a gravação das preferências, o ciclo de vida das sessões e a atualização do aplicativo por meio de operações fornecidas pelos adaptadores.
-- `src/infrastructure/games` separa catálogo e lançamento de PC e consoles. Os perfis e os formatos próprios dos emuladores ficam em `consoles/ps2`, `consoles/ps3` e `consoles/snes`.
-- `src/infrastructure/settings` carrega e grava as preferências locais. `src/infrastructure/windows` inicia processos e reúne a ponte Win32 e o lançador portátil.
-- `src/desktop` contém a versão em WebView2, em C#, com as mesmas camadas. A interface fala com ela por `src/presentation/renderer/integration/webview.ts`.
-- `src/presentation/desktop` inicia o Electron e conecta as ações da interface aos casos de uso. `src/shared/desktop-api.ts` define o contrato dessa comunicação.
+- `src/desktop` contém o aplicativo Windows, em C#. `Domain` tem os modelos, e `Application` coordena a biblioteca, as preferências, as sessões de jogo e a atualização por meio de operações fornecidas pelos adaptadores.
+- `src/desktop/Infrastructure` lê os jogos, prepara os perfis dos emuladores, grava as preferências, baixa as Releases e inicia processos.
+- `src/desktop/Presentation` abre a janela WebView2, responde à interface e conecta os casos de uso aos adaptadores.
+- `src/native` reúne os programas auxiliares: a ponte que integra a janela do jogo e o lançador portátil.
 - `src/presentation/renderer` separa telas, componentes, integração da interface e recursos gráficos. A interface usa os componentes do MUI. `theme/theme.ts` define as cores e os estilos comuns, e `theme/appearance.ts` guarda o modo e a cor escolhidos.
-- `src/infrastructure/updates` consulta e baixa as Releases, confere os arquivos e guarda o código de acesso.
-- `tests` contém os testes automatizados.
+- `src/shared/desktop-api.ts` define o contrato entre a interface e o aplicativo, com os tipos de `src/domain`. As mensagens passam por `src/presentation/renderer/integration/webview.ts`.
+- `tests` contém os testes da interface, e `tests/desktop`, os do aplicativo Windows.
 - `scripts` compila e empacota o aplicativo. `scripts/design/controller-icon.ps1` permite regenerar os ícones da marca.
 - `docs/images` contém as imagens deste arquivo.
-
-Os casos de uso recebem os adaptadores no ponto de inicialização do Electron.
