@@ -145,6 +145,7 @@ public sealed class DesktopActionsTests : IDisposable
         Assert.Equal(new GeneralChoices { Volume = 20, Stretch = true }, state.Settings.Choices(Platforms.Ps3));
         await Assert.ThrowsAsync<ArgumentException>(() => Invoke("setGeneral", "pc", new { volume = 70 }));
         await Assert.ThrowsAsync<ArgumentException>(() => Invoke("setGeneral", null, new { volume = 201 }));
+        await Assert.ThrowsAsync<ArgumentException>(() => Invoke("setGeneral", null, new { resolution = 1000 }));
         await Assert.ThrowsAsync<ArgumentException>(() => Invoke("setGeneral", "ps2"));
     }
 

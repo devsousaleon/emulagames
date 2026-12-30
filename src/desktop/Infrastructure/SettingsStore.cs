@@ -106,12 +106,14 @@ internal sealed class SettingsStore(string settingsFile, string home, string doc
     private static GeneralChoices Choices(JsonElement parent, string key)
     {
         if (!parent.TryGetProperty(key, out var value) || value.ValueKind != JsonValueKind.Object) return new();
-        var choices = new GeneralChoices
+        return new GeneralChoices
         {
-            Volume = value.TryGetProperty("volume", out var volume) && volume.ValueKind == JsonValueKind.Number && volume.TryGetInt32(out var number) ? number : null,
-            Muted = Flag("muted"), Stretch = Flag("stretch"), Vsync = Flag("vsync"),
-        };
-        return choices.IsValid() ? choices : choices with { Volume = null };
+            Volume = Number("volume"), Muted = Flag("muted"), Stretch = Flag("stretch"), Vsync = Flag("vsync"),
+            Resolution = Number("resolution"), TextureFilter = Number("textureFilter"), ShowFps = Flag("showFps"),
+        }.Valid();
+
+        int? Number(string name) =>
+            value.TryGetProperty(name, out var item) && item.ValueKind == JsonValueKind.Number && item.TryGetInt32(out var number) ? number : null;
 
         bool? Flag(string name) =>
             value.TryGetProperty(name, out var item) && item.ValueKind is JsonValueKind.True or JsonValueKind.False ? item.GetBoolean() : null;

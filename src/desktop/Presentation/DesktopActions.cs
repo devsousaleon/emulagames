@@ -183,7 +183,7 @@ internal sealed class DesktopActions
     {
         var console = Text(args, 0);
         var choices = args.GetArrayLength() > 1 && args[1].ValueKind == JsonValueKind.Object ? args[1].Deserialize<GeneralChoices>(Fields) : null;
-        if (choices is null || !choices.IsValid() || (console is not null && !Platforms.Consoles.Contains(console))) throw new ArgumentException("Configuração inválida.");
+        if (choices is null || choices != choices.Valid() || (console is not null && !Platforms.Consoles.Contains(console))) throw new ArgumentException("Configuração inválida.");
         await library.SaveSettings(settings => settings.WithGeneral(console, choices));
         publish();
     }

@@ -10,11 +10,16 @@ import type { Run } from '../integration/useDesktopState';
 type Option = { value: number | boolean; label: string };
 
 const volumes = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 125, 150, 200];
-const rows: { key: keyof GeneralChoices; label: string; detail: string; options: Option[] }[] = [
+const rows: { key: keyof GeneralChoices; label: string; detail: string; options: Option[]; except?: ConsoleId; separate?: ConsoleId }[] = [
   { key: 'volume', label: 'Volume', detail: 'Acima de 100%, o som pode distorcer.', options: volumes.map(value => ({ value, label: value + '%' })) },
   { key: 'muted', label: 'Som ao abrir', detail: 'Escolha se o jogo começa mudo.', options: [{ value: false, label: 'Com som' }, { value: true, label: 'Sem som' }] },
   { key: 'stretch', label: 'Formato da imagem', detail: 'Preencher pode deformar a imagem.', options: [{ value: false, label: 'Proporção normal' }, { value: true, label: 'Preencher' }] },
   { key: 'vsync', label: 'Sincronia vertical', detail: 'Evita cortes na imagem e pode atrasar os comandos.', options: [{ value: true, label: 'Ligada' }, { value: false, label: 'Desligada' }] },
+  { key: 'resolution', label: 'Resolução interna', detail: 'Mais nitidez, com mais uso da placa de vídeo.', except: 'snes',
+    options: [100, 150, 200, 300, 400].map(value => ({ value, label: value === 100 ? 'Original' : (value / 100).toLocaleString('pt-BR') + '× a original' })) },
+  { key: 'textureFilter', label: 'Filtro de texturas', detail: 'Melhora o chão e as paredes vistos de lado. No PS3, causa defeitos em alguns jogos e precisa ser escolhido na coluna dele.', except: 'snes', separate: 'ps3',
+    options: [0, 2, 4, 8, 16].map(value => ({ value, label: value ? value + '×' : 'Original' })) },
+  { key: 'showFps', label: 'Mostrar FPS', detail: 'Quadros por segundo no canto da tela.', except: 'snes', options: [{ value: true, label: 'Sim' }, { value: false, label: 'Não' }] },
 ];
 
 export function GeneralCard({ settings, disabled, run, desktop }: { settings: Settings; disabled: boolean; run: Run; desktop?: DesktopApi }) {
@@ -28,15 +33,16 @@ export function GeneralCard({ settings, disabled, run, desktop }: { settings: Se
       Escolha uma vez para todos os consoles ou mude só em um. Vale a partir da próxima abertura de um jogo.
     </Typography>
     <Box sx={{ overflowX: 'auto', mt: 1.5 }}>
-      <Box component="table" sx={{ width: '100%', minWidth: 780, borderCollapse: 'collapse', '& th, & td': { py: 1, pr: 1.25, textAlign: 'left', borderTop: 1, borderColor: 'divider' }, '& thead th': { border: 0, fontSize: 12 } }}>
+      <Box component="table" sx={{ width: '100%', minWidth: 780, borderCollapse: 'collapse', '& th, & td': { py: 1, pr: 1.25, textAlign: 'left', borderTop: 1, borderColor: 'divider' }, '& thead th, & thead td': { border: 0, fontSize: 12 } }}>
         <thead><tr><td/>{columns.map(({ name }) => <th key={name} scope="col">{name}</th>)}</tr></thead>
         <tbody>
-          {rows.map(({ key, label, detail, options }) => <tr key={key}>
+          {rows.map(({ key, label, detail, options, except, separate }) => <tr key={key}>
             <Box component="th" scope="row" sx={{ width: '26%' }}>
               <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{label}</Typography>
               <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 400 }}>{detail}</Typography>
             </Box>
             {columns.map(({ id, name, inherit }) => {
+              if (id && id === except) return <td key={name}><Typography variant="caption" sx={{ pl: 1.75, color: 'text.secondary' }}>Não se aplica</Typography></td>;
               const choices = (id ? settings.consoleGeneral[id] : settings.general) ?? noChoices;
               return <td key={name}>
                 <TextField select fullWidth size="small" disabled={disabled} value={String(choices[key])}
@@ -45,7 +51,7 @@ export function GeneralCard({ settings, disabled, run, desktop }: { settings: Se
                     const value = options.find(option => String(option.value) === event.target.value)?.value ?? null;
                     run(() => desktop!.setGeneral(id, { ...choices, [key]: value }));
                   }}>
-                  <MenuItem value="null">{inherit}</MenuItem>
+                  <MenuItem value="null">{id && id === separate ? 'Padrão do emulador' : inherit}</MenuItem>
                   {options.map(option => <MenuItem key={String(option.value)} value={String(option.value)}>{option.label}</MenuItem>)}
                 </TextField>
               </td>;

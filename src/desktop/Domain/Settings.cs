@@ -14,13 +14,26 @@ internal static class StartModes
 internal sealed record GeneralChoices
 {
     public const int MaximumVolume = 200;
+    // Percentages of the original resolution and samples of the filter. Zero keeps the filter of the game.
+    private static readonly int[] Resolutions = [100, 150, 200, 300, 400], Filters = [0, 2, 4, 8, 16];
 
     public int? Volume { get; init; }
     public bool? Muted { get; init; }
     public bool? Stretch { get; init; }
     public bool? Vsync { get; init; }
 
-    public bool IsValid() => Volume is null or (>= 0 and <= MaximumVolume);
+    // Only PS2 and PS3 have these.
+    public int? Resolution { get; init; }
+    public int? TextureFilter { get; init; }
+    public bool? ShowFps { get; init; }
+
+    // Discards only the values that no emulator accepts.
+    public GeneralChoices Valid() => this with
+    {
+        Volume = Volume is >= 0 and <= MaximumVolume ? Volume : null,
+        Resolution = Resolution is { } resolution && Resolutions.Contains(resolution) ? Resolution : null,
+        TextureFilter = TextureFilter is { } filter && Filters.Contains(filter) ? TextureFilter : null,
+    };
 }
 
 internal sealed record Settings
@@ -65,10 +78,13 @@ internal sealed record Settings
 
     public GeneralChoices Choices(string console)
     {
-        if (!ConsoleGeneral.TryGetValue(console, out var own)) return General;
+        var own = ConsoleGeneral.TryGetValue(console, out var saved) ? saved : new();
         return new()
         {
             Volume = own.Volume ?? General.Volume, Muted = own.Muted ?? General.Muted, Stretch = own.Stretch ?? General.Stretch, Vsync = own.Vsync ?? General.Vsync,
+            Resolution = own.Resolution ?? General.Resolution, ShowFps = own.ShowFps ?? General.ShowFps,
+            // RPCS3 forces the filter on textures that do not accept it, and some games get wrong colors. It needs its own choice.
+            TextureFilter = own.TextureFilter ?? (console == Platforms.Ps3 ? null : General.TextureFilter),
         };
     }
 

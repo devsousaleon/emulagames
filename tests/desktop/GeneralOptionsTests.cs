@@ -20,6 +20,15 @@ public sealed class GeneralOptionsTests : IDisposable
     }
 
     [Fact]
+    public void O_filtro_de_texturas_do_PS3_precisa_de_uma_escolha_propria()
+    {
+        var settings = new Settings().WithGeneral(null, new() { Resolution = 200, TextureFilter = 16 });
+        Assert.Equal(16, settings.Choices(Platforms.Ps2).TextureFilter);
+        Assert.Equal(new GeneralChoices { Resolution = 200 }, settings.Choices(Platforms.Ps3));
+        Assert.Equal(4, settings.WithGeneral(Platforms.Ps3, new() { TextureFilter = 4 }).Choices(Platforms.Ps3).TextureFilter);
+    }
+
+    [Fact]
     public void As_escolhas_usam_os_nomes_e_os_valores_de_cada_emulador()
     {
         Assert.Equal(new()
@@ -33,6 +42,34 @@ public sealed class GeneralOptionsTests : IDisposable
         Assert.Equal("1.25", GeneralOptions.Wanted(Platforms.Snes, new() { Volume = 125 })["Audio/Volume"]);
         Assert.Equal("0", GeneralOptions.Wanted(Platforms.Ps3, Everything with { Muted = true })["Audio/Master Volume"]);
         foreach (var console in Platforms.Consoles) Assert.Empty(GeneralOptions.Wanted(console, new()));
+    }
+
+    [Fact]
+    public void A_imagem_so_muda_no_PS2_e_no_PS3()
+    {
+        var choices = new GeneralChoices { Resolution = 150, TextureFilter = 16, ShowFps = true };
+        Assert.Equal(new() { ["EmuCore/GS/upscale_multiplier"] = "1.5", ["EmuCore/GS/MaxAnisotropy"] = "16", ["EmuCore/GS/OsdShowFPS"] = "true" },
+            GeneralOptions.Wanted(Platforms.Ps2, choices));
+        Assert.Equal(new()
+        {
+            ["Video/Resolution Scale"] = "150", ["Video/Anisotropic Filter Override"] = "16",
+            ["Video/Performance Overlay/Enabled"] = "true", ["Video/Performance Overlay/Detail level"] = "Minimal",
+        }, GeneralOptions.Wanted(Platforms.Ps3, choices));
+        Assert.Equal(new() { ["Video/Performance Overlay/Enabled"] = "false" }, GeneralOptions.Wanted(Platforms.Ps3, new() { ShowFps = false }));
+        Assert.Empty(GeneralOptions.Wanted(Platforms.Snes, choices));
+    }
+
+    [Fact]
+    public void O_FPS_do_PS3_muda_so_dentro_do_seu_grupo()
+    {
+        const string option = "Video/Performance Overlay/Enabled";
+        const string yaml = "Video:\n  Vulkan:\n    Enabled: yes\n  Performance Overlay:\n    Enabled: false\n    Font: x\nAudio:\n  Enabled: no\n";
+        Assert.Equal("false", GeneralOptions.GetYaml(yaml, option));
+        Assert.Equal(yaml.Replace("Enabled: false", "Enabled: true"), GeneralOptions.SetYaml(yaml, option, "true"));
+        Assert.Null(GeneralOptions.GetYaml(yaml, "Video/Enabled"));
+        Assert.Equal("Video:\n  Performance Overlay:\n    Enabled: true\n  Vulkan:\n    Enabled: yes\n",
+            GeneralOptions.SetYaml("Video:\n  Vulkan:\n    Enabled: yes\n", option, "true"));
+        Assert.Equal("Video:\n  Performance Overlay:\n    Enabled: true\n", GeneralOptions.SetYaml("", option, "true"));
     }
 
     [Fact]

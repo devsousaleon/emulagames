@@ -14,11 +14,14 @@ internal static class GeneralOptions
         [Platforms.Ps2] = ("SPU2/Output/StandardVolume", "SPU2/Output/OutputMuted", "EmuCore/GS/AspectRatio", "EmuCore/GS/VsyncEnable", new()
         {
             ["SPU2/Output/StandardVolume"] = "100", ["SPU2/Output/OutputMuted"] = "false", ["EmuCore/GS/AspectRatio"] = "Auto 4:3/3:2", ["EmuCore/GS/VsyncEnable"] = "false",
+            ["EmuCore/GS/upscale_multiplier"] = "1", ["EmuCore/GS/MaxAnisotropy"] = "0", ["EmuCore/GS/OsdShowFPS"] = "false",
         }),
         // RPCS3 has no option to start without sound, so the volume does it.
         [Platforms.Ps3] = ("Audio/Master Volume", null, "Video/Stretch To Display Area", "Video/VSync Mode", new()
         {
             ["Audio/Master Volume"] = "100", ["Video/Stretch To Display Area"] = "false", ["Video/VSync Mode"] = "Disabled",
+            ["Video/Resolution Scale"] = "100", ["Video/Anisotropic Filter Override"] = "0",
+            ["Video/Performance Overlay/Enabled"] = "false", ["Video/Performance Overlay/Detail level"] = "Medium",
         }),
         [Platforms.Snes] = ("Audio/Volume", "Audio/Mute", "Video/Output", "Video/Blocking", []),
     };
@@ -42,6 +45,20 @@ internal static class GeneralOptions
                 _ => stretch ? "Stretch" : "Scale",
             };
         if (choices.Vsync is { } vsync) wanted[names.Vsync] = console == Platforms.Ps3 ? vsync ? "Full" : "Disabled" : vsync ? "true" : "false";
+        if (console == Platforms.Ps2)
+        {
+            if (choices.Resolution is { } resolution) wanted["EmuCore/GS/upscale_multiplier"] = (resolution / 100.0).ToString(CultureInfo.InvariantCulture);
+            if (choices.TextureFilter is { } filter) wanted["EmuCore/GS/MaxAnisotropy"] = filter.ToString(CultureInfo.InvariantCulture);
+            if (choices.ShowFps is { } fps) wanted["EmuCore/GS/OsdShowFPS"] = fps ? "true" : "false";
+        }
+        else if (console == Platforms.Ps3)
+        {
+            if (choices.Resolution is { } resolution) wanted["Video/Resolution Scale"] = resolution.ToString(CultureInfo.InvariantCulture);
+            if (choices.TextureFilter is { } filter) wanted["Video/Anisotropic Filter Override"] = filter.ToString(CultureInfo.InvariantCulture);
+            if (choices.ShowFps is { } fps) wanted["Video/Performance Overlay/Enabled"] = fps ? "true" : "false";
+            // The other levels also show the use of the processor and of the video card.
+            if (choices.ShowFps == true) wanted["Video/Performance Overlay/Detail level"] = "Minimal";
+        }
         return wanted;
     }
 
@@ -79,32 +96,42 @@ internal static class GeneralOptions
         return (option.Substring(0, separator), option.Substring(separator + 1));
     }
 
-    // RPCS3 writes each option two spaces inside its section. Other lines stay as they are.
-    private static (List<string> Lines, int Section, int Index) Find(string contents, string option)
+    // RPCS3 writes each level of the path with two more spaces. Other lines stay as they are.
+    // Without the option, the index is where the missing levels go.
+    private static (List<string> Lines, int Index, int Found) Find(string contents, string[] path)
     {
-        var (section, name) = Split(option);
         var lines = Regex.Split(contents, @"\r?\n").ToList();
-        var start = lines.FindIndex(line => line.TrimEnd() == section + ":");
-        if (start < 0) return (lines, -1, -1);
-        var end = lines.FindIndex(start + 1, line => line.Length > 0 && !char.IsWhiteSpace(line[0]));
-        if (end < 0) end = lines.Count;
-        return (lines, start, lines.FindIndex(start + 1, end - start - 1, line => line.StartsWith("  " + name + ":", StringComparison.Ordinal)));
+        int start = 0, end = lines.Count;
+        for (var level = 0; ; level++)
+        {
+            var indent = new string(' ', level * 2);
+            var index = lines.FindIndex(start, end - start, line => line.StartsWith(indent + path[level] + ":", StringComparison.Ordinal));
+            if (index < 0) return (lines, start, level);
+            if (level == path.Length - 1) return (lines, index, path.Length);
+            start = index + 1;
+            var next = lines.FindIndex(start, end - start, line => line.Trim().Length > 0 && !line.StartsWith(indent + "  ", StringComparison.Ordinal));
+            if (next >= 0) end = next;
+        }
     }
 
     public static string? GetYaml(string contents, string option)
     {
-        var (lines, _, index) = Find(contents, option);
-        return index < 0 ? null : lines[index].Substring(lines[index].IndexOf(':') + 1).Trim();
+        var path = option.Split('/');
+        var (lines, index, found) = Find(contents, path);
+        return found < path.Length ? null : lines[index].Substring(lines[index].IndexOf(':') + 1).Trim();
     }
 
     public static string SetYaml(string contents, string option, string value)
     {
-        var (section, name) = Split(option);
-        var (lines, start, index) = Find(contents, option);
-        var row = "  " + name + ": " + value;
-        if (index >= 0) lines[index] = row;
-        else if (start >= 0) lines.Insert(start + 1, row);
-        else lines.InsertRange(0, [section + ":", row]);
+        var path = option.Split('/');
+        var (lines, index, found) = Find(contents, path);
+        if (found == path.Length)
+        {
+            found--;
+            lines.RemoveAt(index);
+        }
+        lines.InsertRange(index, path.Skip(found).Select((name, offset) =>
+            new string(' ', (found + offset) * 2) + name + ":" + (found + offset == path.Length - 1 ? " " + value : "")));
         return string.Join("\n", lines);
     }
 }
