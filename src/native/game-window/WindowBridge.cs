@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
@@ -49,6 +50,10 @@ internal sealed partial class WindowBridge
     [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr hwnd, out Box box);
     [DllImport("user32.dll")] private static extern bool GetWindowPlacement(IntPtr hwnd, ref Placement placement);
     [DllImport("user32.dll")] private static extern bool SetWindowPlacement(IntPtr hwnd, ref Placement placement);
+    [DllImport("kernel32.dll")] private static extern IntPtr OpenThread(uint access, bool inherit, uint thread);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern int GetThreadDescription(IntPtr thread, out IntPtr description);
+    [DllImport("kernel32.dll")] private static extern IntPtr LocalFree(IntPtr memory);
+    [DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr handle);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr hwnd, StringBuilder text, int length);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr hwnd, StringBuilder text, int length);
     [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr hwnd, uint command);
@@ -81,6 +86,7 @@ internal sealed partial class WindowBridge
     private const int ToolWindow = 0x00000080, ClipChildren = 0x02000000;
     private const uint Async = 0x4000, NoActivate = 0x0010, FrameChanged = 0x0020;
     private const uint Show = 0x0040, Hide = 0x0080, NoSize = 0x0001, NoMove = 0x0002, NoZOrder = 0x0004;
+    private const uint ThreadQueryLimitedInformation = 0x0800;
     private const uint WmClose = 0x0010, WmActivate = 0x0006, WmSetFocus = 0x0007, WmKillFocus = 0x0008;
 
     private sealed class DockedWindow {
@@ -116,7 +122,8 @@ internal sealed partial class WindowBridge
     private string previous = "";
     private string previousSize = "";
     private bool sawGameWindow, announcedFocus;
-    private DateTime lastFocus;
+    private DateTime lastFocus, lastPause, openedAt;
+    private bool pauseConfirmed;
 
     private WindowBridge(uint pid, IntPtr host, string console, bool preferGame, string display, bool pauseUnfocused)
     {
@@ -348,16 +355,69 @@ internal sealed partial class WindowBridge
         if (console != "snes") {
             // The others pause without the keyboard focus, which the buttons of EmulaGames also take. Windows has no window in front for a moment during a change.
             DateTime now = DateTime.UtcNow;
-            if (focused) lastFocus = now;
+            if (openedAt == default(DateTime)) openedAt = now;
+            if (focused) {
+                lastFocus = now;
+                pauseConfirmed = false;
+            }
             else if (now - lastFocus < TimeSpan.FromMilliseconds(400)) return;
-            if (focused || announcedFocus) PostMessage(active.Handle, focused ? WmSetFocus : WmKillFocus, IntPtr.Zero, IntPtr.Zero);
+            if (!focused && !announcedFocus) {
+                if (!MissedPause(now)) return;
+                // Only a change of focus pauses, so the game receives it again before the next notice.
+                focused = true;
+            }
+            PostMessage(active.Handle, focused ? WmSetFocus : WmKillFocus, IntPtr.Zero, IntPtr.Zero);
             announcedFocus = focused;
+            if (!focused) lastPause = now;
             return;
         }
         // The projected window also receives the real notices, so the state is repeated while the game is in use.
         // To pause, ares also needs to know when another program was already in front.
         if (focused || announcedFocus || pauseUnfocused) PostMessage(active.Handle, WmActivate, new IntPtr(focused ? 1 : 0), IntPtr.Zero);
         announcedFocus = focused;
+    }
+
+    // The emulators ignore the change while they open a game.
+    private bool MissedPause(DateTime now)
+    {
+        if (console == "ps2") {
+            foreach (int seconds in new[] { 2, 6 }) {
+                DateTime moment = openedAt.AddSeconds(seconds);
+                if (now >= moment && lastPause < moment) return true;
+            }
+            return false;
+        }
+        // RPCS3 may take minutes to open a game, and pauses one second after the notice.
+        if (pauseConfirmed || now - lastPause < TimeSpan.FromSeconds(3)) return false;
+        pauseConfirmed = HasPauseMessage();
+        return !pauseConfirmed;
+    }
+
+    // RPCS3 keeps drawing while paused, so neither the image nor the frame rate tells. A thread with this name shows the message of the pause.
+    private bool HasPauseMessage()
+    {
+        try {
+            using (var process = Process.GetProcessById((int)pid)) {
+                foreach (ProcessThread thread in process.Threads) {
+                    IntPtr handle = OpenThread(ThreadQueryLimitedInformation, false, (uint)thread.Id);
+                    if (handle == IntPtr.Zero) continue;
+                    IntPtr name = IntPtr.Zero;
+                    try {
+                        if (GetThreadDescription(handle, out name) >= 0 && Marshal.PtrToStringUni(name) == "Pause Message Thread") return true;
+                    }
+                    finally {
+                        LocalFree(name);
+                        CloseHandle(handle);
+                    }
+                }
+            }
+            return false;
+        }
+        // Without an answer, the game must not keep receiving the focus.
+        catch (EntryPointNotFoundException) { return true; }
+        catch (ArgumentException) { return true; }
+        catch (InvalidOperationException) { return true; }
+        catch (System.ComponentModel.Win32Exception) { return true; }
     }
 
     private bool PreferPcWindow(Candidate candidate)
