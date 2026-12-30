@@ -38,14 +38,24 @@ internal static class Program
             {
                 // Closing the window during the startup also interrupts it.
                 if (window.IsDisposed) return;
-                ShowError(error is WebView2RuntimeNotFoundException
-                    ? "O EmulaGames precisa do Microsoft Edge WebView2 Runtime. Instale-o pelo site da Microsoft e abra o programa novamente." : error.Message);
+                if (error is WebView2RuntimeNotFoundException) OfferRuntime();
+                else ShowError(error.Message);
                 exitCode = 1;
                 FormsApplication.ExitThread();
             }
         }, null);
         FormsApplication.Run();
         return exitCode;
+    }
+
+    // Windows 11 always includes the runtime, but some Windows 10 installations do not.
+    private static void OfferRuntime()
+    {
+        const string page = "https://developer.microsoft.com/pt-br/microsoft-edge/webview2/consumer/";
+        var answer = MessageBox.Show(
+            "O EmulaGames precisa do Microsoft Edge WebView2, que não está instalado neste computador.\n\nDeseja abrir a página de download da Microsoft?",
+            Name, MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+        if (answer == DialogResult.Yes) new WindowsShell().OpenPage(page);
     }
 
     private static void ShowError(string message) => MessageBox.Show(message, Name, MessageBoxButtons.OK, MessageBoxIcon.Error);
