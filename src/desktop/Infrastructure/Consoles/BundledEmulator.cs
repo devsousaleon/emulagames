@@ -1,8 +1,8 @@
-using System.ComponentModel;
 using System.IO.Compression;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using Microsoft.Win32.SafeHandles;
 
 namespace EmulaGames.Infrastructure.Consoles;
 
@@ -38,7 +38,12 @@ internal sealed class BundledEmulator(string name, string version, Func<Stream> 
     public string Install(string data, string executable)
     {
         var folder = Folder(data);
-        if (IsInstalled(data, executable)) return Path.Combine(folder, executable);
+        if (IsInstalled(data, executable))
+        {
+            // An earlier version of EmulaGames left the files with their whole size.
+            if (IsLarge(Path.Combine(folder, executable))) Shrink(folder, executable);
+            return Path.Combine(folder, executable);
+        }
 
         var temporary = folder + ".tmp";
         foreach (var incomplete in new[] { temporary, folder })
@@ -46,8 +51,9 @@ internal sealed class BundledEmulator(string name, string version, Func<Stream> 
         using (var archive = new ZipArchive(new MemoryStream(Unpack(open))))
         {
             if (archive.GetEntry(executable) is null) throw new InvalidDataException("O emulador integrado está incompleto.");
-            archive.ExtractToDirectory(temporary);
+            Extract(archive, temporary);
         }
+        Shrink(temporary, executable);
         Publish(temporary, folder);
 
         foreach (var entry in Files.Listing(Root(data)).Where(entry => entry.IsDirectory && entry.Path != folder
@@ -75,35 +81,83 @@ internal sealed class BundledEmulator(string name, string version, Func<Stream> 
 
     private static byte[] Unpack(Func<Stream> open)
     {
-        const uint lzms = 5;
-        byte[] packed;
-        using (var source = open())
-        using (var copy = new MemoryStream())
-        {
-            source.CopyTo(copy);
-            packed = copy.ToArray();
-        }
-        if (!CreateDecompressor(lzms, IntPtr.Zero, out var decompressor)) throw Damaged();
-        try
-        {
-            // The first call only tells the original size.
-            Decompress(decompressor, packed, new(packed.Length), null, IntPtr.Zero, out var size);
-            if (size.ToInt64() is <= 0 or > 1L << 30) throw Damaged();
-            var data = new byte[size.ToInt64()];
-            return Decompress(decompressor, packed, new(packed.Length), data, size, out _) ? data : throw Damaged();
-        }
-        finally { CloseDecompressor(decompressor); }
+        using var source = open();
+        using var copy = new MemoryStream();
+        source.CopyTo(copy);
+        try { return Lzma.Decompress(copy.ToArray()); }
+        catch (InvalidDataException error) { throw new InvalidDataException("Não foi possível extrair o emulador integrado.", error); }
     }
 
-    private static InvalidDataException Damaged() =>
-        new("Não foi possível extrair o emulador integrado.", new Win32Exception(Marshal.GetLastWin32Error()));
+    private static void Extract(ZipArchive archive, string folder)
+    {
+        var root = Path.GetFullPath(folder) + "\\";
+        foreach (var entry in archive.Entries)
+        {
+            var file = Path.GetFullPath(Path.Combine(root, entry.FullName));
+            if (!file.StartsWith(root, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("O emulador integrado está incompleto.");
+            Directory.CreateDirectory(Path.GetDirectoryName(file));
+            var data = new byte[entry.Length];
+            using (var stream = entry.Open())
+                for (int read = 0, count; read < data.Length; read += count)
+                    if ((count = stream.Read(data, read, data.Length - read)) == 0) throw new InvalidDataException("O emulador integrado está incompleto.");
+            if (Paths.Extension(file) is "exe" or "dll") RelativeCalls(data);
+            File.WriteAllBytes(file, data);
+        }
+    }
 
-    [DllImport("cabinet.dll", SetLastError = true)]
-    private static extern bool CreateDecompressor(uint algorithm, IntPtr allocation, out IntPtr decompressor);
+    // The package has the address of each function called, which compresses better than the distance that the processor uses.
+    private static void RelativeCalls(byte[] data)
+    {
+        for (var index = 0; index + 5 <= data.Length; index++)
+        {
+            if ((data[index] & 0xFE) != 0xE8) continue;
+            index += 4;
+            if (data[index] is not (0 or 0xFF)) continue;
+            var value = (data[index - 3] | data[index - 2] << 8 | data[index - 1] << 16 | data[index] << 24) - index - 1 << 7 >> 7;
+            data[index - 3] = (byte)value;
+            data[index - 2] = (byte)(value >> 8);
+            data[index - 1] = (byte)(value >> 16);
+            data[index] = (byte)(value >> 24);
+        }
+    }
 
-    [DllImport("cabinet.dll", SetLastError = true)]
-    private static extern bool Decompress(IntPtr decompressor, byte[] data, IntPtr size, byte[]? output, IntPtr outputSize, out IntPtr written);
+    // Windows keeps the files compressed and opens them normally, with about a third of the size. Other disks keep them as they are.
+    private static void Shrink(string folder, string executable)
+    {
+        const int worthwhile = 64 * 1024;
+        try
+        {
+            if (!Compress(Path.Combine(folder, executable))) return;
+            Parallel.ForEach(new DirectoryInfo(folder).EnumerateFiles("*", SearchOption.AllDirectories).Where(file => file.Length >= worthwhile),
+                new ParallelOptions { MaxDegreeOfParallelism = 4 }, file => Compress(file.FullName));
+        }
+        catch (Exception error) when (error is AggregateException or DllNotFoundException or EntryPointNotFoundException || Files.IsAccessError(error)) { /* Only the space is lost. */ }
+    }
 
-    [DllImport("cabinet.dll")]
-    private static extern bool CloseDecompressor(IntPtr decompressor);
+    private static bool Compress(string file)
+    {
+        const int fileProvider = 2, lzx = 1;
+        try
+        {
+            using var stream = new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.Read);
+            var options = new CompressionOptions { Algorithm = lzx };
+            return WofSetFileDataLocation(stream.SafeFileHandle, fileProvider, ref options, Marshal.SizeOf<CompressionOptions>()) == 0;
+        }
+        catch (Exception error) when (Files.IsAccessError(error)) { return false; }
+    }
+
+    // Tells whether the file still occupies its whole size.
+    private static bool IsLarge(string file) => GetCompressedFileSize(file, out _) is var size && size != uint.MaxValue && size >= new FileInfo(file).Length;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct CompressionOptions
+    {
+        public int Algorithm, Flags;
+    }
+
+    [DllImport("wofutil.dll")]
+    private static extern int WofSetFileDataLocation(SafeFileHandle file, int provider, ref CompressionOptions options, int size);
+
+    [DllImport("kernel32.dll", EntryPoint = "GetCompressedFileSizeW", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern uint GetCompressedFileSize(string file, out uint high);
 }

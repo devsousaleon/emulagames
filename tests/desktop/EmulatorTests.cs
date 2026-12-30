@@ -78,9 +78,8 @@ public sealed class EmulatorTests : IDisposable
     private BundledEmulator Bundled(string version, params string[] files)
     {
         foreach (var file in files) folder.Write(Path.Combine("pacote-" + version, file), version);
-        var zip = folder["pacote-" + version + ".zip"];
-        ZipFile.CreateFromDirectory(folder["pacote-" + version], zip, CompressionLevel.NoCompression, false);
-        var pack = EmulatorPack.Compress(File.ReadAllBytes(zip));
+        EmulatorPack.Create(folder["pacote-" + version], folder[version + ".pack"]);
+        var pack = File.ReadAllBytes(folder[version + ".pack"]);
         return new("pcsx2", version, () => new MemoryStream(pack));
     }
 
@@ -123,6 +122,24 @@ public sealed class EmulatorTests : IDisposable
         Assert.False(File.Exists(installed));
         Assert.Equal(["outro-1.0", "pcsx2-2.0"], Directory.GetDirectories(folder["dados", "emulators"]).Select(Path.GetFileName).OrderBy(name => name));
         Assert.Throws<InvalidDataException>(() => new BundledEmulator("pcsx2", "3.0", () => new MemoryStream([1, 2, 3])).Install(folder["dados"], "pcsx2-qt.exe"));
+    }
+
+    [Fact]
+    public void O_pacote_devolve_os_mesmos_arquivos_e_o_Windows_os_guarda_compactados()
+    {
+        var random = new Random(7);
+        var program = new byte[700_000];
+        // Calls, repetitions and noise pass through every part of the format.
+        for (var index = 0; index < program.Length; index++) program[index] = (byte)(index % 9 == 0 ? 0xE8 : index / 50_000 % 2 == 0 ? random.Next(256) : random.Next(2) * 255);
+        Directory.CreateDirectory(folder["pacote-4.0", "sub"]);
+        File.WriteAllBytes(folder["pacote-4.0", "sub", "a.dll"], program);
+        File.WriteAllBytes(folder["pacote-4.0", "vazio.txt"], []);
+        File.WriteAllBytes(folder["pacote-4.0", "a.exe"], new byte[500_000]);
+        Bundled("4.0").Install(folder["dados"], "a.exe");
+        var installed = folder["dados", "emulators", "pcsx2-4.0"];
+        Assert.Equal(program, File.ReadAllBytes(Path.Combine(installed, "sub", "a.dll")));
+        Assert.Equal(new byte[500_000], File.ReadAllBytes(Path.Combine(installed, "a.exe")));
+        Assert.Empty(File.ReadAllBytes(Path.Combine(installed, "vazio.txt")));
     }
 
     [Fact]

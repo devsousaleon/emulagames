@@ -38,7 +38,8 @@ const rpcs3 = {
   version: '0.0.44-20806-43cc2751',
   url: 'https://github.com/RPCS3/rpcs3-binaries-win/releases/download/build-43cc2751487d3fe2c194e8ed94eb40f49ee8b5dc/rpcs3-v0.0.44-20806-43cc2751_win64_msvc.7z',
   sha256: 'f1429dd087ec2191cf1eaff3011e9fe9efd769b4743dd0bc8aac11383fd34f1c',
-  exclude: ['test'],
+  // The images of two themes do not compress, and EmulaGames has its own interface.
+  exclude: ['test', 'GuiConfigs/YoRHa*', 'GuiConfigs/kot-bg.jpg', 'GuiConfigs/Nekotekina*'],
   translations: 'qt6/translations',
   languages: ['qt_pt_BR.qm'],
   license: {
@@ -93,16 +94,10 @@ async function pack(emulator, cache, packer, compiler) {
     for (const item of emulator.required) await stat(join(program, item));
 
     console.log('Compactando ' + emulator.name + ' ' + emulator.version + '. Isso ocorre uma vez por versão.');
-    const zip = join(working, 'program.zip');
-    execFileSync(join(windows, 'System32/WindowsPowerShell/v1.0/powershell.exe'), [
-      '-NoProfile', '-NonInteractive', '-Command',
-      // Files stored without compression let the packer compare them with each other.
-      'Add-Type -AssemblyName System.IO.Compression.FileSystem; ' +
-        "[IO.Compression.ZipFile]::CreateFromDirectory($env:EMULAGAMES_PROGRAM, $env:EMULAGAMES_ZIP, 'NoCompression', $false)",
-    ], { ...options, env: { ...process.env, EMULAGAMES_PROGRAM: program, EMULAGAMES_ZIP: zip } });
     const tool = join(working, 'emulator-pack.exe');
-    execFileSync(compiler, ['/nologo', '/optimize+', '/target:exe', '/platform:x64', '/out:' + tool, packer], options);
-    execFileSync(tool, [zip, join(working, 'result')], options);
+    execFileSync(compiler, ['/nologo', '/optimize+', '/target:exe', '/platform:x64',
+      '/r:System.IO.Compression.dll', '/r:System.IO.Compression.FileSystem.dll', '/out:' + tool, packer], options);
+    execFileSync(tool, [program, join(working, 'result')], options);
     await rename(join(working, 'result'), file);
   } finally {
     await rm(working, { recursive: true, force: true, maxRetries: 3 });
