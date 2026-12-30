@@ -31,7 +31,7 @@ internal sealed class WindowsGameRuntime(string bridgeExecutable, Func<IntPtr> g
     {
         var process = new Process
         {
-            StartInfo = new(bridgeExecutable, CommandLine.Join([processId.ToString(), getWindow().ToInt64().ToString(), plan.Platform, plan.Mode, display]))
+            StartInfo = new(bridgeExecutable, CommandLine.Join([processId.ToString(), getWindow().ToInt64().ToString(), plan.Platform, plan.Mode, display, plan.PauseUnfocused ? "pause" : "run"]))
             {
                 UseShellExecute = false, CreateNoWindow = true,
                 RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,

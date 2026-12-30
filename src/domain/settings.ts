@@ -20,13 +20,14 @@ export interface GeneralChoices {
   muted: boolean | null;
   stretch: boolean | null;
   vsync: boolean | null;
+  pauseUnfocused: boolean | null;
   /** Only PS2 and PS3 have the next ones. The resolution is a percentage of the original one. */
   resolution: number | null;
   textureFilter: number | null;
   showFps: boolean | null;
 }
 
-export const noChoices: GeneralChoices = { volume: null, muted: null, stretch: null, vsync: null, resolution: null, textureFilter: null, showFps: null };
+export const noChoices: GeneralChoices = { volume: null, muted: null, stretch: null, vsync: null, pauseUnfocused: null, resolution: null, textureFilter: null, showFps: null };
 
 export const hotkeyActions = ['saveState', 'loadState', 'pause', 'restart', 'screenshot', 'mute', 'volumeDown', 'volumeUp'] as const;
 export type HotkeyAction = typeof hotkeyActions[number];

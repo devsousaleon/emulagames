@@ -21,6 +21,7 @@ internal sealed record GeneralChoices
     public bool? Muted { get; init; }
     public bool? Stretch { get; init; }
     public bool? Vsync { get; init; }
+    public bool? PauseUnfocused { get; init; }
 
     // Only PS2 and PS3 have these.
     public int? Resolution { get; init; }
@@ -109,6 +110,7 @@ internal sealed record Settings
         return new()
         {
             Volume = own.Volume ?? General.Volume, Muted = own.Muted ?? General.Muted, Stretch = own.Stretch ?? General.Stretch, Vsync = own.Vsync ?? General.Vsync,
+            PauseUnfocused = own.PauseUnfocused ?? General.PauseUnfocused,
             Resolution = own.Resolution ?? General.Resolution, ShowFps = own.ShowFps ?? General.ShowFps,
             // RPCS3 forces the filter on textures that do not accept it, and some games get wrong colors. It needs its own choice.
             TextureFilter = own.TextureFilter ?? (console == Platforms.Ps3 ? null : General.TextureFilter),

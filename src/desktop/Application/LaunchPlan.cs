@@ -15,5 +15,7 @@ internal sealed record LaunchPlan
     public required Installation Installation { get; init; }
     public IReadOnlyList<string> Arguments { get; init; } = [];
     public string? GameId { get; init; }
+    // The window bridge tells the emulator when another program is in use.
+    public bool PauseUnfocused { get; init; }
     public bool DirectWindow { get; init; }
 }

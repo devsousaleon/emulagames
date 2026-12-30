@@ -81,7 +81,7 @@ internal sealed partial class WindowBridge
     private const int ToolWindow = 0x00000080, ClipChildren = 0x02000000;
     private const uint Async = 0x4000, NoActivate = 0x0010, FrameChanged = 0x0020;
     private const uint Show = 0x0040, Hide = 0x0080, NoSize = 0x0001, NoMove = 0x0002, NoZOrder = 0x0004;
-    private const uint WmClose = 0x0010, WmActivate = 0x0006;
+    private const uint WmClose = 0x0010, WmActivate = 0x0006, WmSetFocus = 0x0007, WmKillFocus = 0x0008;
 
     private sealed class DockedWindow {
         public IntPtr Handle, Parent, Owner;
@@ -104,6 +104,7 @@ internal sealed partial class WindowBridge
     private readonly IntPtr host;
     private IntPtr surface;
     private readonly string console;
+    private readonly bool pauseUnfocused;
     private readonly bool preferGame, directWindow;
     private string display;
     private DockedWindow active, parked, detachedActive, detachedParked;
@@ -115,13 +116,15 @@ internal sealed partial class WindowBridge
     private string previous = "";
     private string previousSize = "";
     private bool sawGameWindow, announcedFocus;
+    private DateTime lastFocus;
 
-    private WindowBridge(uint pid, IntPtr host, string console, bool preferGame, string display)
+    private WindowBridge(uint pid, IntPtr host, string console, bool preferGame, string display, bool pauseUnfocused)
     {
         this.pid = pid;
         this.host = host;
         this.console = console;
         this.preferGame = preferGame;
+        this.pauseUnfocused = pauseUnfocused;
         directWindow = console == "pc" && display == "direct";
         this.display = directWindow ? "native" : display;
         if (console == "pc") processes = new ProcessTree(pid);
@@ -336,14 +339,24 @@ internal sealed partial class WindowBridge
         Publish("embedded");
     }
 
-    // ares only accepts commands when its window is active, which never happens to a window inside another one.
+    // An emulator inside another window does not know when the game is in use. Without the active window, ares does not accept commands.
     private void AnnounceFocus()
     {
-        if (console != "snes" || active == null || outside) return;
+        if ((console != "snes" && !pauseUnfocused) || active == null || outside) return;
         IntPtr foreground = GetForegroundWindow();
         bool focused = BelongsToProcess(foreground) || (IsWindowVisible(surface) && (foreground == host || foreground == surface));
+        if (console != "snes") {
+            // The others pause without the keyboard focus, which the buttons of EmulaGames also take. Windows has no window in front for a moment during a change.
+            DateTime now = DateTime.UtcNow;
+            if (focused) lastFocus = now;
+            else if (now - lastFocus < TimeSpan.FromMilliseconds(400)) return;
+            if (focused || announcedFocus) PostMessage(active.Handle, focused ? WmSetFocus : WmKillFocus, IntPtr.Zero, IntPtr.Zero);
+            announcedFocus = focused;
+            return;
+        }
         // The projected window also receives the real notices, so the state is repeated while the game is in use.
-        if (focused || announcedFocus) PostMessage(active.Handle, WmActivate, new IntPtr(focused ? 1 : 0), IntPtr.Zero);
+        // To pause, ares also needs to know when another program was already in front.
+        if (focused || announcedFocus || pauseUnfocused) PostMessage(active.Handle, WmActivate, new IntPtr(focused ? 1 : 0), IntPtr.Zero);
         announcedFocus = focused;
     }
 
@@ -582,13 +595,13 @@ internal sealed partial class WindowBridge
 
     public static int Main(string[] args)
     {
-        if (args.Length != 5) return 2;
+        if (args.Length != 6) return 2;
         try {
             SetThreadDpiAwarenessContext(new IntPtr(-4));
             var bridge = new WindowBridge(
                 uint.Parse(args[0], CultureInfo.InvariantCulture),
                 new IntPtr(Int64.Parse(args[1], CultureInfo.InvariantCulture)),
-                args[2], args[3] != "menu", args[4]);
+                args[2], args[3] != "menu", args[4], args[5] == "pause");
             bridge.Run();
             return 0;
         }

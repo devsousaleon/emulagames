@@ -27,7 +27,7 @@ public sealed class SettingsStoreTests : IDisposable
     {
         var changed = Store.Load().Settings with
         {
-            StartMode = StartModes.Tv, Ps3External = true, Hotkeys = new() { Enabled = true, SaveState = null, Restart = "F1" }, General = new() { Volume = 70, Muted = true, Resolution = 200, TextureFilter = 16, ShowFps = true },
+            StartMode = StartModes.Tv, Ps3External = true, Hotkeys = new() { Enabled = true, SaveState = null, Restart = "F1" }, General = new() { Volume = 70, Muted = true, PauseUnfocused = true, Resolution = 200, TextureFilter = 16, ShowFps = true },
             ConsoleGeneral = new Dictionary<string, GeneralChoices> { [Platforms.Snes] = new() { Stretch = false } }, Favorites = [A], PlayStats = new Dictionary<string, PlayRecord> { [A] = new(5, 60) },
             PcExecutables = new Dictionary<string, string> { [A] = @"C:\Ação\jogo.exe" },
             GameDisplayModes = new Dictionary<string, string> { [A] = "fit" },

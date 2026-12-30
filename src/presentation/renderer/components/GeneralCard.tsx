@@ -15,6 +15,7 @@ const rows: { key: keyof GeneralChoices; label: string; detail: string; options:
   { key: 'muted', label: 'Som ao abrir', detail: 'Escolha se o jogo começa mudo.', options: [{ value: false, label: 'Com som' }, { value: true, label: 'Sem som' }] },
   { key: 'stretch', label: 'Formato da imagem', detail: 'Preencher pode deformar a imagem.', options: [{ value: false, label: 'Proporção normal' }, { value: true, label: 'Preencher' }] },
   { key: 'vsync', label: 'Sincronia vertical', detail: 'Evita cortes na imagem e pode atrasar os comandos.', options: [{ value: true, label: 'Ligada' }, { value: false, label: 'Desligada' }] },
+  { key: 'pauseUnfocused', label: 'Pausar ao trocar de janela', detail: 'O jogo continua quando você volta para ele.', options: [{ value: true, label: 'Sim' }, { value: false, label: 'Não' }] },
   { key: 'resolution', label: 'Resolução interna', detail: 'Mais nitidez, com mais uso da placa de vídeo.', except: 'snes',
     options: [100, 150, 200, 300, 400].map(value => ({ value, label: value === 100 ? 'Original' : (value / 100).toLocaleString('pt-BR') + '× a original' })) },
   { key: 'textureFilter', label: 'Filtro de texturas', detail: 'Melhora o chão e as paredes vistos de lado. No PS3, causa defeitos em alguns jogos e precisa ser escolhido na coluna dele.', except: 'snes', separate: 'ps3',
@@ -28,7 +29,7 @@ export function GeneralCard({ settings, disabled, run, desktop }: { settings: Se
     ...consoleIds.map(id => ({ id, name: platformNames[id], inherit: 'Igual a Todos' })),
   ];
   return <Card component="section" aria-labelledby="general-title" sx={{ mb: 2, px: 3, py: 2.5 }}>
-    <Typography id="general-title" variant="h2">Som e imagem</Typography>
+    <Typography id="general-title" variant="h2">Som, imagem e pausa</Typography>
     <Typography variant="body2" sx={{ color: 'text.secondary' }}>
       Escolha uma vez para todos os consoles ou mude só em um. Vale a partir da próxima abertura de um jogo.
     </Typography>

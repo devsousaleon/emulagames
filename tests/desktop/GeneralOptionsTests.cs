@@ -41,6 +41,10 @@ public sealed class GeneralOptionsTests : IDisposable
             GeneralOptions.Wanted(Platforms.Snes, Everything));
         Assert.Equal("1.25", GeneralOptions.Wanted(Platforms.Snes, new() { Volume = 125 })["Audio/Volume"]);
         Assert.Equal("0", GeneralOptions.Wanted(Platforms.Ps3, Everything with { Muted = true })["Audio/Master Volume"]);
+        Assert.Equal("true", GeneralOptions.Wanted(Platforms.Ps2, new() { PauseUnfocused = true })["UI/PauseOnFocusLoss"]);
+        Assert.Equal("true", GeneralOptions.Wanted(Platforms.Ps3, new() { PauseUnfocused = true })["Miscellaneous/Pause emulation on RPCS3 focus loss"]);
+        Assert.Equal("Pause", GeneralOptions.Wanted(Platforms.Snes, new() { PauseUnfocused = true })["Input/Defocus"]);
+        Assert.Equal("Block", GeneralOptions.Wanted(Platforms.Snes, new() { PauseUnfocused = false })["Input/Defocus"]);
         foreach (var console in Platforms.Consoles) Assert.Empty(GeneralOptions.Wanted(console, new()));
     }
 

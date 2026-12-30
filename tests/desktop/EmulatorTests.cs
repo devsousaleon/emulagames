@@ -230,7 +230,7 @@ public sealed class EmulatorTests : IDisposable
         var game = folder.Write(@"roms\Jogo [!].smc", "rom");
         folder.Write(@"roms\Jogo [!].srm", "save");
         var emulators = new Dictionary<string, BundledEmulator> { [Platforms.Snes] = Bundled("148", "ares.exe") };
-        LaunchPlan Plan(string mode, string? path = null) => ConsoleLaunch.Plan(new() { General = new() { Volume = 40 } }, folder["dados"], Platforms.Snes, mode, path, emulators: emulators);
+        LaunchPlan Plan(string mode, string? path = null) => ConsoleLaunch.Plan(new() { General = new() { Volume = 40, PauseUnfocused = true } }, folder["dados"], Platforms.Snes, mode, path, emulators: emulators);
 
         var plan = Plan(LaunchModes.Game, game);
         Assert.Equal(folder["dados", "emulators", "pcsx2-148", "ares.exe"], plan.Installation.Executable);
@@ -238,6 +238,8 @@ public sealed class EmulatorTests : IDisposable
         Assert.Contains("Paths/Saves=" + folder["dados", "ares", "saves"].Replace('\\', '/') + "/", plan.Arguments);
         Assert.Contains("VirtualPad1/Start=0x1/0/91", plan.Arguments);
         Assert.Contains("Audio/Volume=0.4", plan.Arguments);
+        Assert.Contains("Input/Defocus=Pause", plan.Arguments);
+        Assert.True(plan.PauseUnfocused);
         Assert.Equal(["--kiosk", "--system", "Super Famicom", game], plan.Arguments.Skip(plan.Arguments.Count - 4));
         var save = folder["dados", "ares", "saves", "Super Famicom", "Jogo [!].ram"];
         Assert.Equal("save", File.ReadAllText(save));

@@ -8,12 +8,12 @@ namespace EmulaGames.Infrastructure.Consoles;
 internal static class GeneralOptions
 {
     // The section and the name of each option.
-    private static readonly Dictionary<string, (string Volume, string? Muted, string Stretch, string Vsync)> Names = new()
+    private static readonly Dictionary<string, (string Volume, string? Muted, string Stretch, string Vsync, string Pause)> Names = new()
     {
-        [Platforms.Ps2] = ("SPU2/Output/StandardVolume", "SPU2/Output/OutputMuted", "EmuCore/GS/AspectRatio", "EmuCore/GS/VsyncEnable"),
+        [Platforms.Ps2] = ("SPU2/Output/StandardVolume", "SPU2/Output/OutputMuted", "EmuCore/GS/AspectRatio", "EmuCore/GS/VsyncEnable", "UI/PauseOnFocusLoss"),
         // RPCS3 has no option to start without sound, so the volume does it.
-        [Platforms.Ps3] = ("Audio/Master Volume", null, "Video/Stretch To Display Area", "Video/VSync Mode"),
-        [Platforms.Snes] = ("Audio/Volume", "Audio/Mute", "Video/Output", "Video/Blocking"),
+        [Platforms.Ps3] = ("Audio/Master Volume", null, "Video/Stretch To Display Area", "Video/VSync Mode", "Miscellaneous/Pause emulation on RPCS3 focus loss"),
+        [Platforms.Snes] = ("Audio/Volume", "Audio/Mute", "Video/Output", "Video/Blocking", "Input/Defocus"),
     };
 
     internal static Dictionary<string, string> Wanted(string console, GeneralChoices choices)
@@ -35,6 +35,8 @@ internal static class GeneralOptions
                 _ => stretch ? "Stretch" : "Scale",
             };
         if (choices.Vsync is { } vsync) wanted[names.Vsync] = console == Platforms.Ps3 ? vsync ? "Full" : "Disabled" : vsync ? "true" : "false";
+        // ares ignores the commands instead, while another program is in use.
+        if (choices.PauseUnfocused is { } pause) wanted[names.Pause] = console == Platforms.Snes ? pause ? "Pause" : "Block" : pause ? "true" : "false";
         if (console == Platforms.Ps2)
         {
             if (choices.Resolution is { } resolution) wanted["EmuCore/GS/upscale_multiplier"] = (resolution / 100.0).ToString(CultureInfo.InvariantCulture);

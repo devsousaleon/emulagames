@@ -119,7 +119,7 @@ internal sealed class SettingsStore(string settingsFile, string home, string doc
         if (!parent.TryGetProperty(key, out var value) || value.ValueKind != JsonValueKind.Object) return new();
         return new GeneralChoices
         {
-            Volume = Number("volume"), Muted = Flag("muted"), Stretch = Flag("stretch"), Vsync = Flag("vsync"),
+            Volume = Number("volume"), Muted = Flag("muted"), Stretch = Flag("stretch"), Vsync = Flag("vsync"), PauseUnfocused = Flag("pauseUnfocused"),
             Resolution = Number("resolution"), TextureFilter = Number("textureFilter"), ShowFps = Flag("showFps"),
         }.Valid();
 

@@ -54,6 +54,7 @@ internal static class ConsoleLaunch
             Platform = console, Mode = mode, Application = emulator, Installation = installation, Arguments = arguments,
             Label = name ?? (gamePath is not null ? Paths.Stem(gamePath) : mode == LaunchModes.Bios ? "Menu da BIOS" : "Interface do " + emulator),
             GameId = gamePath is null ? null : Paths.GameId(console, gamePath),
+            PauseUnfocused = settings.Choices(console).PauseUnfocused == true,
         };
     }
 }
