@@ -25,9 +25,10 @@ internal static class ConsoleLaunch
             var bios = Ps2Bios.Discover(settings.Ps2BiosDirectory);
             if (!bios.Any(item => item.File == settings.Ps2BiosFile))
                 throw new InvalidOperationException("Selecione uma BIOS do PS2 em Configurações.");
-            installation = Pcsx2.Prepare(data, settings, bios, bundled);
-            if (mode == LaunchModes.Bios) arguments = ["-nofullscreen", "-bios"];
-            else if (gamePath is not null) arguments = ["-nofullscreen", "--", gamePath];
+            installation = Pcsx2.Prepare(data, settings, bios, mode != LaunchModes.Menu, bundled);
+            // Without its interface, PCSX2 opens a window that only has the image.
+            if (mode == LaunchModes.Bios) arguments = ["-nogui", "-nofullscreen", "-bios"];
+            else if (gamePath is not null) arguments = ["-nogui", "-nofullscreen", "--", gamePath];
             // PCSX2 adds its own name to this path, which results in the profile folder.
             if (bundled is not null) arguments = ["-datapath", data, .. arguments];
         }

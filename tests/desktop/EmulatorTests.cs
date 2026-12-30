@@ -51,7 +51,7 @@ public sealed class EmulatorTests : IDisposable
         var game = folder.Write(@"jogo.iso");
         var plan = ConsoleLaunch.Plan(settings, data, Platforms.Ps2, LaunchModes.Game, game);
 
-        Assert.Equal(["-nofullscreen", "--", game], plan.Arguments);
+        Assert.Equal(["-nogui", "-nofullscreen", "--", game], plan.Arguments);
         Assert.Equal(folder["dados", "pcsx2", "pcsx2-qt.exe"], plan.Installation.Executable);
         Assert.True(File.Exists(folder["dados", "pcsx2", "Qt6Core.dll"]));
         Assert.True(File.Exists(folder["dados", "pcsx2", "resources", "shaders", "a.fx"]));
@@ -59,7 +59,7 @@ public sealed class EmulatorTests : IDisposable
         Assert.False(File.Exists(folder["dados", "pcsx2", "updater.exe"]));
         Assert.False(File.Exists(folder["dados", "pcsx2", "bios", "outra.nvm"]));
         var ini = File.ReadAllText(folder["dados", "pcsx2", "inis", "PCSX2.ini"]);
-        foreach (var line in new[] { "StartFullscreen = false", "Theme = dark", "BIOS = console.bin", "Outro = 1", "Cross = SDL-0/FaceSouth" })
+        foreach (var line in new[] { "StartFullscreen = false", "ConfirmShutdown = false", "Theme = dark", "BIOS = console.bin", "Outro = 1", "Cross = SDL-0/FaceSouth" })
             Assert.Contains(line + "\r\n", ini.Replace("\r\n", "\n").Replace("\n", "\r\n"));
         Assert.Contains("[GameList]\r\nRecursivePaths = D:\\Jogos $1\r\n", ini);
         Assert.DoesNotContain("Antiga", ini);
@@ -68,6 +68,10 @@ public sealed class EmulatorTests : IDisposable
         ConsoleLaunch.Plan(settings, data, Platforms.Ps2, LaunchModes.Bios);
         Assert.Equal("do perfil", File.ReadAllText(folder["dados", "pcsx2", "bios", "console.nvm"]));
         Assert.Equal(ini, File.ReadAllText(folder["dados", "pcsx2", "inis", "PCSX2.ini"]));
+
+        // The interface of the emulator keeps its confirmation.
+        Assert.Empty(ConsoleLaunch.Plan(settings, data, Platforms.Ps2, LaunchModes.Menu).Arguments);
+        Assert.Contains("ConfirmShutdown = true\r\n", File.ReadAllText(folder["dados", "pcsx2", "inis", "PCSX2.ini"]));
     }
 
     private BundledEmulator Bundled(string version, params string[] files)
@@ -91,7 +95,7 @@ public sealed class EmulatorTests : IDisposable
         File.Delete(settings.Ps2Executable);
 
         var plan = ConsoleLaunch.Plan(settings, data, Platforms.Ps2, LaunchModes.Bios, pcsx2: Bundled("1.0", "pcsx2-qt.exe", @"resources\a.txt"));
-        Assert.Equal(["-datapath", data, "-nofullscreen", "-bios"], plan.Arguments);
+        Assert.Equal(["-datapath", data, "-nogui", "-nofullscreen", "-bios"], plan.Arguments);
         Assert.Equal(folder["dados", "emulators", "pcsx2-1.0", "pcsx2-qt.exe"], plan.Installation.Executable);
         Assert.Equal("1.0", File.ReadAllText(folder["dados", "emulators", "pcsx2-1.0", "resources", "a.txt"]));
         Assert.Equal("save", File.ReadAllText(folder["dados", "pcsx2", "memcards", "Mcd001.ps2"]));

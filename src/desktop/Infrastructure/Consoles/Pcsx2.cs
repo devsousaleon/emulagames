@@ -61,7 +61,7 @@ internal static class Pcsx2
         return string.Join("\r\n", lines);
     }
 
-    private static string Configure(string ini, Settings settings)
+    private static string Configure(string ini, Settings settings, bool playing)
     {
         foreach (var (section, key, value) in new[]
         {
@@ -69,6 +69,8 @@ internal static class Pcsx2
             ("UI", "SetupWizardIncomplete", "false"),
             ("UI", "StartFullscreen", "false"),
             ("UI", "DoubleClickTogglesFullscreen", "false"),
+            // EmulaGames closes the session with its own button.
+            ("UI", "ConfirmShutdown", playing ? "false" : "true"),
             ("UI", "RenderToSeparateWindow", "false"),
             ("UI", "HideMainWindowWhenRunning", "false"),
             ("AutoUpdater", "CheckAtStartup", "false"),
@@ -127,7 +129,7 @@ internal static class Pcsx2
         return new(executable, profile);
     }
 
-    public static Installation Prepare(string data, Settings settings, IReadOnlyList<BiosOption> options, BundledEmulator? bundled)
+    public static Installation Prepare(string data, Settings settings, IReadOnlyList<BiosOption> options, bool playing, BundledEmulator? bundled)
     {
         var profile = Path.Combine(data, "pcsx2");
         var biosFolder = Path.Combine(profile, "bios");
@@ -148,7 +150,7 @@ internal static class Pcsx2
         }
 
         var iniPath = Path.Combine(iniFolder, "PCSX2.ini");
-        Files.WriteAtomic(iniPath, Configure(Files.ReadOptional(iniPath, Files.Utf8) ?? "", settings));
+        Files.WriteAtomic(iniPath, Configure(Files.ReadOptional(iniPath, Files.Utf8) ?? "", settings, playing));
         return installation;
     }
 }
