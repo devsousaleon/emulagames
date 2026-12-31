@@ -2,6 +2,7 @@ import Close from '@mui/icons-material/Close';
 import FolderOutlined from '@mui/icons-material/FolderOutlined';
 import PlayArrow from '@mui/icons-material/PlayArrow';
 import SportsEsportsOutlined from '@mui/icons-material/SportsEsportsOutlined';
+import HistoryOutlined from '@mui/icons-material/HistoryOutlined';
 import TuneOutlined from '@mui/icons-material/TuneOutlined';
 import Star from '@mui/icons-material/Star';
 import StarBorder from '@mui/icons-material/StarBorder';
@@ -19,11 +20,11 @@ import { duration, emulatorOf, gameDetail, isFavorite, platformNames, relativeTi
 import type { ControlsTarget } from './ControlsDialog';
 import { GameCover } from './GameCover';
 
-export function GameDetails({ game, state, disabled, pcDisabled, close, play, toggleFavorite, showInFolder, choosePcExecutable, openControls, openQuality }: {
+export function GameDetails({ game, state, disabled, pcDisabled, close, play, toggleFavorite, showInFolder, choosePcExecutable, openControls, openQuality, openStates }: {
   game: LibraryGame; state: Snapshot; disabled: boolean; pcDisabled: boolean; close: () => void;
   play: (game: LibraryGame) => void; toggleFavorite?: (game: LibraryGame) => void;
   showInFolder?: (game: LibraryGame) => void; choosePcExecutable: (id: string) => void; openControls?: (target: ControlsTarget) => void;
-  openQuality?: (game: Game) => void;
+  openQuality?: (game: Game) => void; openStates?: (game: Game) => void;
 }) {
   const favorite = isFavorite(state, game);
   const stats = state.settings.playStats[game.id];
@@ -79,6 +80,9 @@ export function GameDetails({ game, state, disabled, pcDisabled, close, play, to
           }}>{path ? <bdi dir="ltr">{value}</bdi> : value}</Box>
         </Box>)}
       </Box>
+      {game.console !== 'pc' && openStates && <Button startIcon={<HistoryOutlined/>} onClick={() => openStates(game)} sx={{ justifySelf: 'start' }}>
+        Estados salvos
+      </Button>}
       {game.console !== 'pc' && openControls && <Button startIcon={<SportsEsportsOutlined/>} onClick={() => openControls({ console: game.console, game })} sx={{ justifySelf: 'start' }}>
         Controles deste jogo
       </Button>}

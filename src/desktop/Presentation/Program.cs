@@ -114,9 +114,11 @@ internal static class Program
         void Publish() => window.Publish("snapshot", actions!.Snapshot());
         var library = new GameLibrary(state, value => Task.Run(() => store.Save(value)), new LibrarySources(bundled, profile), Publish);
         var runtime = new WindowsGameRuntime(Path.Combine(AppContext.BaseDirectory, "window-bridge.exe"), () => window.Handle, context);
-        var sessions = new GameSessions(state, window, runtime, library.SaveSettings, Publish);
+        GameSessions sessions = null!;
+        var states = new SaveStates(profile, () => window.CaptureGame(sessions.GameArea));
+        sessions = new(state, window, runtime, library.SaveSettings, Publish, states: states);
         var updates = new AppUpdates(state, updateAdapters, () => sessions.Active, window.Close, Publish);
-        actions = new(state, profile, library, sessions, updates, accessToken, window, new WindowsShell(), () => progress, Publish, emulators);
+        actions = new(state, profile, library, sessions, updates, accessToken, window, new WindowsShell(), () => progress, Publish, states, emulators);
 
         window.GotFocusAgain += sessions.OnFocus;
         window.WasMinimized += sessions.OnMinimize;

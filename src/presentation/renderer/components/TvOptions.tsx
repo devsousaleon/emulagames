@@ -11,6 +11,7 @@ export interface TvOption {
   id: string;
   label: string;
   icon: SvgIconComponent;
+  image?: string | null;
   disabled?: boolean;
   run: () => void;
 }
@@ -50,7 +51,7 @@ export function TvOptions({ title, description, options, close }: {
               justifyContent: 'flex-start', gap: 2, px: 2, py: 1.4, borderRadius: '12px', fontFamily: 'inherit', fontSize: 19, fontWeight: 600, textAlign: 'left',
               ...(active && { bgcolor: 'primary.main', color: 'primary.contrastText' }), '&.Mui-disabled': { opacity: .45 },
               '&.Mui-focusVisible': { outline: 'none' },
-            }}><Icon/>{option.label}</ButtonBase>;
+            }}>{option.image ? <Box component="img" src={option.image} alt="" sx={{ width: 112, borderRadius: '6px' }}/> : <Icon/>}{option.label}</ButtonBase>;
         })}
       </Box>
       <Box sx={{ display: 'flex', gap: 3, fontSize: 15 }}>

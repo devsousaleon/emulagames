@@ -6,6 +6,12 @@ export type WindowAction = 'minimize' | 'toggle-maximize' | 'toggle-fullscreen';
 
 export type PadAction = 'save' | 'load' | 'quit';
 
+/** The identifier is the moment in which it was saved, in milliseconds. */
+export interface SavedState {
+  id: string;
+  image: string | null;
+}
+
 export interface Viewport {
   x: number;
   y: number;

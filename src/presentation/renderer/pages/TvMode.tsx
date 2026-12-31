@@ -1,6 +1,7 @@
 import Casino from '@mui/icons-material/Casino';
 import Close from '@mui/icons-material/Close';
 import DarkModeOutlined from '@mui/icons-material/DarkModeOutlined';
+import HistoryOutlined from '@mui/icons-material/HistoryOutlined';
 import InsertDriveFileOutlined from '@mui/icons-material/InsertDriveFileOutlined';
 import LightModeOutlined from '@mui/icons-material/LightModeOutlined';
 import Logout from '@mui/icons-material/Logout';
@@ -18,7 +19,7 @@ import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import type { Ref } from 'react';
 import type { LibraryGame } from '../../../domain/games';
 import type { DesktopApi, Snapshot } from '../../../shared/desktop-api';
-import { canPlay, duration, isFavorite, platformNames, relativeTime, unavailableReason } from '../app/games';
+import { canPlay, duration, isFavorite, platformNames, relativeTime, stateTime, unavailableReason } from '../app/games';
 import { jumpPosition, tvShelves } from '../app/tvShelves';
 import type { Shelf } from '../app/tvShelves';
 import { GameCover } from '../components/GameCover';
@@ -27,10 +28,12 @@ import { TvOptions } from '../components/TvOptions';
 import type { TvOption } from '../components/TvOptions';
 import { TvSearch } from '../components/TvSearch';
 import type { Run } from '../integration/useDesktopState';
+import type { SavedState } from '../../../domain/session';
 import { useTvInput } from '../integration/useTvInput';
 import type { Appearance } from '../theme/appearance';
 
-type Overlay = { kind: 'menu' | 'search' | 'shutdown' | 'preview' } | { kind: 'unavailable'; game: LibraryGame };
+type Overlay = { kind: 'menu' | 'search' | 'shutdown' | 'preview' } | { kind: 'unavailable'; game: LibraryGame }
+  | { kind: 'states'; game: LibraryGame; states: SavedState[] };
 
 // Holding a direction changes the selection many times per second, so only the covers involved render again.
 const ShelfItem = memo(function ShelfItem({ game, favorite, active, index, choose, ref }: {
@@ -48,7 +51,7 @@ const ShelfItem = memo(function ShelfItem({ game, favorite, active, index, choos
 
 export function TvMode({ state, notice, busy, refreshing, desktop, run, play, refresh, exit, openSettings, choosePcExecutable, toggleFavorite, appearance }: {
   state: Snapshot; notice: string; busy: boolean; refreshing: boolean; desktop?: DesktopApi; run: Run;
-  play: (game: LibraryGame) => void; refresh: () => void; exit: () => void; openSettings: () => void;
+  play: (game: LibraryGame, stateId?: string) => void; refresh: () => void; exit: () => void; openSettings: () => void;
   choosePcExecutable: (id: string) => void; toggleFavorite?: (game: LibraryGame) => void; appearance: Appearance;
 }) {
   const shelves = tvShelves(state);
@@ -114,8 +117,10 @@ export function TvMode({ state, notice, busy, refreshing, desktop, run, play, re
     const playable = state.games.filter(item => canPlay(state, item) && item !== game);
     if (playable.length) reveal(playable[Math.floor(Math.random() * playable.length)]);
   };
+  const openStates = (target: LibraryGame) => run(async () => setOverlay({ kind: 'states', game: target, states: await desktop!.savedStates(target.id) }));
   const light = appearance.mode === 'light';
   const menu: TvOption[] = [
+    ...(game && game.console !== 'pc' ? [{ id: 'states', label: 'Estados salvos deste jogo', icon: HistoryOutlined, disabled: !desktop || busy || !!unavailable, run: () => openStates(game) }] : []),
     { id: 'search', label: 'Buscar jogo', icon: Search, disabled: !state.games.length, run: () => setOverlay({ kind: 'search' }) },
     { id: 'surprise', label: 'Surpreenda-me', icon: Casino, disabled: !state.games.some(item => canPlay(state, item) && item !== game), run: surprise },
     { id: 'refresh', label: refreshing ? 'Atualizando a biblioteca…' : 'Atualizar a biblioteca', icon: Refresh, disabled: !desktop, run: refresh },
@@ -192,6 +197,11 @@ export function TvMode({ state, notice, busy, refreshing, desktop, run, play, re
       { ...dismiss, label: 'Cancelar' },
       { id: 'confirm', label: 'Desligar', icon: PowerSettingsNew, run: () => { close(); run(() => desktop!.shutdownComputer()); } },
     ]}/>}
+    {overlay?.kind === 'states' && <TvOptions key="states" title="Estados salvos" close={close}
+      description={overlay.states.length ? overlay.game.name : 'Nenhum estado salvo deste jogo. Durante o jogo, use o atalho de salvar no teclado ou no controle.'} options={[
+        ...overlay.states.map(({ id, image }) => ({ id, label: stateTime(id), icon: HistoryOutlined, image, run: () => { close(); play(overlay.game, id); } })),
+        dismiss,
+      ]}/>}
     {overlay?.kind === 'preview' && <TvOptions title="Prévia Web" description="Abra o EmulaGames no Windows para iniciar os jogos." options={[dismiss]} close={close}/>}
     {overlay?.kind === 'unavailable' && <TvOptions title="Não é possível abrir o jogo" description={unavailableReason(state, overlay.game) ?? undefined} close={close} options={[
       ...(overlay.game.console === 'pc'

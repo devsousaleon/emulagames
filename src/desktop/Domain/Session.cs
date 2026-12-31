@@ -19,6 +19,9 @@ internal static class SessionPhases
 
 internal sealed record Viewport(int X, int Y, int Width, int Height);
 
+// The identifier is the moment in which it was saved, in milliseconds.
+internal sealed record SavedState(string Id, string? Image);
+
 internal sealed record WindowSize(int Width, int Height);
 
 internal sealed record Session

@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows.Forms;
 using EmulaGames.Application;
+using EmulaGames.Domain;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Win32;
@@ -139,6 +140,31 @@ internal sealed class MainWindow : Form, IDesktopWindow
         _ = DwmSetWindowAttribute(Handle, immersiveDarkMode, ref dark, sizeof(int));
     }
 
+    // Without the game in front, the image would show another program.
+    public Bitmap? CaptureGame(Viewport? viewport)
+    {
+        const uint rootOwner = 3;
+        if (GetAncestor(GetForegroundWindow(), rootOwner) != Handle || IsMinimized) return null;
+        Rectangle area;
+        if (IsFullscreen) area = Bounds;
+        else if (viewport is var (x, y, width, height))
+            area = new(PointToScreen(new((int)(x * DpiScale), (int)(y * DpiScale))), new((int)(width * DpiScale), (int)(height * DpiScale)));
+        else return null;
+        if (area.Width < 1 || area.Height < 1) return null;
+        var image = new Bitmap(area.Width, area.Height);
+        try
+        {
+            using var graphics = Graphics.FromImage(image);
+            graphics.CopyFromScreen(area.Location, Point.Empty, area.Size);
+            return image;
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            image.Dispose();
+            return null;
+        }
+    }
+
     public string? PickFile(string title, string? initial, string description, IReadOnlyList<string> extensions)
     {
         var patterns = string.Join(";", extensions.Select(extension => "*." + extension));
@@ -222,6 +248,9 @@ internal sealed class MainWindow : Form, IDesktopWindow
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetAncestor(IntPtr window, uint kind);
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);

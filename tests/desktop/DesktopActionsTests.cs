@@ -58,7 +58,7 @@ public sealed class DesktopActionsTests : IDisposable
         library = new(state, async _ => await Task.Delay(5), new Sources(state), () => { });
         var sessions = new GameSessions(state, desktop, desktop, library.SaveSettings, () => { });
         actions = new(state, home.Path, library, sessions, new(state, null, () => false, () => { }, () => { }),
-            new AccessToken(home["codigo.bin"]), desktop, desktop, () => new(100, "Pronto"), () => { });
+            new AccessToken(home["codigo.bin"]), desktop, desktop, () => new(100, "Pronto"), () => { }, new(home.Path, () => null));
     }
 
     public void Dispose() => home.Dispose();

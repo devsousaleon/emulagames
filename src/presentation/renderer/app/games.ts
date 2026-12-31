@@ -54,6 +54,8 @@ export function searchGames(games: LibraryGame[], query: string) {
 
 const day = 24 * 60 * 60 * 1000;
 
+export const stateTime = (id: string) => new Date(Number(id)).toLocaleString('pt-BR', { dateStyle: 'long', timeStyle: 'short' });
+
 export function relativeTime(timestamp: number, now = Date.now()) {
   if (!timestamp) return 'Nunca jogado';
   const date = new Date(timestamp);

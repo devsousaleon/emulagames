@@ -31,6 +31,7 @@ import { CommandPalette } from '../components/CommandPalette';
 import type { PaletteAction } from '../components/CommandPalette';
 import { GameDetails } from '../components/GameDetails';
 import { GameQualityDialog } from '../components/GameQualityDialog';
+import { SavedStatesDialog } from '../components/SavedStatesDialog';
 import { ControlsDialog } from '../components/ControlsDialog';
 import type { ControlsTarget } from '../components/ControlsDialog';
 import { KeyHint } from '../components/Marks';
@@ -62,6 +63,8 @@ export function App({ appearance }: { appearance: Appearance }) {
   const [palette, setPalette] = useState(false);
   const [controls, setControls] = useState<ControlsTarget | null>(null);
   const [quality, setQuality] = useState<Game | null>(null);
+  const [states, setStates] = useState<Game | null>(null);
+  const dialogOpen = !!(controls || quality || states);
   const [tv, setTv] = useState(false);
   const [updateDismissed, setUpdateDismissed] = useState(false);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sidebar-collapsed') === 'true');
@@ -98,14 +101,14 @@ export function App({ appearance }: { appearance: Appearance }) {
     if (startMode === 'tv') setTv(true);
   }, [ready, startMode]);
   // Chromium only reveals a controller after one of its buttons is pressed.
-  useGamepad(!!desktop && startMode === 'auto' && !tv && !controls && !quality && !state.session, () => {
+  useGamepad(!!desktop && startMode === 'auto' && !tv && !dialogOpen && !state.session, () => {
     setPalette(false);
     setTv(true);
   });
   usePadShortcuts(!!desktop && state.settings.hotkeys.gamepad && state.session?.phase === 'embedded', action => { desktop!.padAction(action).catch(() => {}); });
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && page !== 'session' && !tvActive && !controls && !quality) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && page !== 'session' && !tvActive && !dialogOpen) {
         event.preventDefault();
         setDetailsId(null);
         setPalette(value => !value);
@@ -113,7 +116,7 @@ export function App({ appearance }: { appearance: Appearance }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [page, tvActive, controls, quality]);
+  }, [page, tvActive, dialogOpen]);
 
   const refreshButton = desktop && <Button variant="outlined" color="inherit" startIcon={<Refresh/>} disabled={busy || refreshing} aria-busy={refreshing}
     title="Atualizar a biblioteca e a detecção dos emuladores" onClick={refresh}>{refreshing ? 'Atualizando…' : 'Atualizar'}</Button>;
@@ -133,9 +136,9 @@ export function App({ appearance }: { appearance: Appearance }) {
   const launch = (id: ConsoleId, mode: LaunchMode) => run(() => desktop!.launch(id, mode));
   const choose = (id: ConsoleId, directory = false) => run(() => desktop!.chooseGame(id, directory));
   const choosePcExecutable = (id: string) => run(() => desktop!.choosePcExecutable(id));
-  const start = (game: LibraryGame, fromTv: boolean) => run(() => game.console === 'pc'
+  const start = (game: LibraryGame, fromTv: boolean, stateId?: string) => run(() => game.console === 'pc'
     ? desktop!.launchPcGame(game.id, fromTv)
-    : desktop!.launch(game.console, 'game', game.id, fromTv));
+    : desktop!.launch(game.console, 'game', game.id, fromTv, stateId));
   const play = (game: LibraryGame) => start(game, false);
   const toggleFavorite = desktop && ((game: LibraryGame) => run(() => desktop!.toggleFavorite(game.id)));
   const showInFolder = desktop && ((game: LibraryGame) => run(() => desktop!.showInFolder(game.id)));
@@ -171,7 +174,7 @@ export function App({ appearance }: { appearance: Appearance }) {
   if (desktop && startup.percent < 100 && !error) return <LoadingScreen progress={startup} />;
 
   if (tvActive) return <TvMode state={state} notice={notice} busy={busy} refreshing={refreshing} desktop={desktop} run={run}
-    play={game => start(game, true)} refresh={refresh} exit={() => setTv(false)} openSettings={() => { setTv(false); openSettings(); }}
+    play={(game, stateId) => start(game, true, stateId)} refresh={refresh} exit={() => setTv(false)} openSettings={() => { setTv(false); openSettings(); }}
     choosePcExecutable={choosePcExecutable} toggleFavorite={toggleFavorite} appearance={appearance}/>;
   if (desktop && state.session?.tv && state.session.phase !== 'embedded') {
     return <TvLaunch session={state.session} gameShown={gameShown} notice={notice} busy={busy} run={run} desktop={desktop}/>;
@@ -228,7 +231,9 @@ export function App({ appearance }: { appearance: Appearance }) {
     </Box>
     {details && !inSession && <GameDetails game={details} state={state} disabled={disabled} pcDisabled={!desktop || busy}
       close={() => setDetailsId(null)} play={play} toggleFavorite={toggleFavorite} showInFolder={showInFolder}
-      choosePcExecutable={choosePcExecutable} openControls={desktop && setControls} openQuality={desktop && setQuality}/>}
+      choosePcExecutable={choosePcExecutable} openControls={desktop && setControls} openQuality={desktop && setQuality} openStates={desktop && setStates}/>}
+    {states && desktop && !inSession && <SavedStatesDialog game={states} desktop={desktop} disabled={disabled} close={() => setStates(null)}
+      load={id => { setStates(null); start(states, false, id); }}/>}
     {quality && desktop && !inSession && <GameQualityDialog game={quality} settings={state.settings} disabled={disabled} run={run} desktop={desktop} close={() => setQuality(null)}/>}
     {controls && desktop && !inSession && <ControlsDialog {...controls} desktop={desktop} locked={!!state.session} close={() => setControls(null)}/>}
     {palette && !inSession && <CommandPalette state={state} disabled={disabled} actions={actions}

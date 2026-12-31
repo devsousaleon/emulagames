@@ -23,7 +23,7 @@ internal static class Ares
         Files.CopyNew(source, target);
     }
 
-    public static (Installation Installation, string[] Arguments) Prepare(string data, Settings settings, GeneralChoices choices, BundledEmulator bundled, string? gamePath)
+    public static (Installation Installation, string[] Arguments) Prepare(string data, Settings settings, GeneralChoices choices, BundledEmulator bundled, string? gamePath, string[] state)
     {
         var program = bundled.Install(data, "ares.exe");
         var file = Path.Combine(data, "ares", "settings.bml");
@@ -47,7 +47,7 @@ internal static class Ares
         {
             ImportSave(data, gamePath);
             // This mode opens a window that only has the image.
-            arguments = [.. arguments, "--kiosk", "--system", "Super Famicom", Paths.Resolve(gamePath)];
+            arguments = [.. arguments, .. state, "--kiosk", "--system", "Super Famicom", Paths.Resolve(gamePath)];
         }
         return (new(program, Paths.Directory(program)), arguments);
     }

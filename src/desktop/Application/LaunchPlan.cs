@@ -6,6 +6,13 @@ internal sealed record Installation(string Executable, string WorkingDirectory)
     public IReadOnlyDictionary<string, string> Environment { get; init; } = new Dictionary<string, string>();
 }
 
+// Where the emulator writes the states of a game.
+internal sealed record StateSource(string Folder, Func<string, bool> Includes)
+{
+    // A link to the same contents is enough when the emulator never changes them.
+    public bool Link { get; init; }
+}
+
 internal sealed record LaunchPlan
 {
     public required string Platform { get; init; }
@@ -20,6 +27,7 @@ internal sealed record LaunchPlan
     public bool DirectWindow { get; init; }
     // The keys that the controller presses to save and to load.
     public (string Save, string Load)? StateKeys { get; init; }
+    public StateSource? States { get; init; }
     // Something the user needs to know while the game opens.
     public string? Notice { get; init; }
 }

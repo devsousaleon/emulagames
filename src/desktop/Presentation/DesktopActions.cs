@@ -38,6 +38,7 @@ internal sealed class DesktopActions
     private readonly AppUpdates updates;
     private readonly AccessToken accessToken;
     private readonly IReadOnlyDictionary<string, BundledEmulator>? emulators;
+    private readonly SaveStates states;
     private readonly IDesktopWindow window;
     private readonly ISystemShell shell;
     private readonly Action publish;
@@ -45,11 +46,11 @@ internal sealed class DesktopActions
 
     public DesktopActions(
         AppState state, string userData, GameLibrary library, GameSessions sessions, AppUpdates updates, AccessToken accessToken,
-        IDesktopWindow window, ISystemShell shell, Func<StartupProgress> getStartup, Action publish, IReadOnlyDictionary<string, BundledEmulator>? emulators = null)
+        IDesktopWindow window, ISystemShell shell, Func<StartupProgress> getStartup, Action publish, SaveStates states, IReadOnlyDictionary<string, BundledEmulator>? emulators = null)
     {
         (this.state, this.userData, this.library, this.sessions) = (state, userData, library, sessions);
         (this.updates, this.accessToken, this.window, this.shell, this.publish) = (updates, accessToken, window, shell, publish);
-        this.emulators = emulators;
+        (this.states, this.emulators) = (states, emulators);
 
         actions["snapshot"] = _ => Task.FromResult<object?>(Snapshot());
         actions["startup"] = _ => Task.FromResult<object?>(getStartup());
@@ -77,7 +78,9 @@ internal sealed class DesktopActions
         On("launchPcGame", args => LaunchPcGame(Text(args, 0), Flag(args, 1) == true));
         On("toggleFavorite", args => ToggleFavorite(Text(args, 0)));
         On("showInFolder", args => ShowInFolder(Text(args, 0)));
-        On("launch", args => Launch(Text(args, 0), Text(args, 1), Text(args, 2), Flag(args, 3) == true));
+        On("launch", args => Launch(Text(args, 0), Text(args, 1), Text(args, 2), Flag(args, 3) == true, Text(args, 4)));
+        actions["savedStates"] = async args => await states.List(FindGame(Text(args, 0)).Id);
+        On("deleteSavedState", args => states.Delete(FindGame(Text(args, 0)).Id, Text(args, 1)));
         On("chooseGame", args => ChooseGame(Text(args, 0), Flag(args, 1)));
         On("stop", _ => sessions.Stop());
         On("detach", _ => sessions.Detach());
@@ -313,18 +316,18 @@ internal sealed class DesktopActions
         return sessions.Launch(() => Task.Run(() => PcCatalog.PlanLaunch(game)), tv);
     }
 
-    private Task LaunchConsole(string console, string mode, string? path = null, string? name = null, bool tv = false)
+    private Task LaunchConsole(string console, string mode, string? path = null, string? name = null, bool tv = false, string? state = null)
     {
-        var settings = state.Settings;
-        return sessions.Launch(() => Task.Run(() => ConsoleLaunch.Plan(settings, userData, console, mode, path, name, emulators)), tv);
+        var settings = this.state.Settings;
+        return sessions.Launch(() => Task.Run(() => ConsoleLaunch.Plan(settings, userData, console, mode, path, name, emulators, state)), tv);
     }
 
-    private Task Launch(string? console, string? mode, string? gameId, bool tv)
+    private Task Launch(string? console, string? mode, string? gameId, bool tv, string? savedState)
     {
         if (!Platforms.Consoles.Contains(console) || !LaunchModes.All.Contains(mode)) throw new ArgumentException("Modo de inicialização inválido.");
         var game = state.Games.FirstOrDefault(item => item.Console == console && item.Id == gameId);
         if (mode == LaunchModes.Game && game is null) throw new InvalidOperationException(MissingGame);
-        return LaunchConsole(console!, mode!, game?.Path, game?.Name, tv);
+        return LaunchConsole(console!, mode!, game?.Path, game?.Name, tv, savedState is null || game is null ? null : states.StateFile(game.Id, savedState));
     }
 
     private async Task ChooseGame(string? console, bool? directory)

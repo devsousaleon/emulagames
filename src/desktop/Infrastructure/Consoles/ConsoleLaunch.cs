@@ -9,7 +9,7 @@ internal static class ConsoleLaunch
         "Primeira abertura deste jogo: o RPCS3 prepara os arquivos por alguns minutos, e a imagem pode ficar parada. Nas próximas vezes, o jogo abre mais rápido.";
 
     public static LaunchPlan Plan(Settings settings, string data, string console, string mode, string? gamePath = null, string? name = null,
-        IReadOnlyDictionary<string, BundledEmulator>? emulators = null)
+        IReadOnlyDictionary<string, BundledEmulator>? emulators = null, string? state = null)
     {
         if (console != Platforms.Ps2 && mode == LaunchModes.Bios)
             throw new InvalidOperationException("Este modo de inicialização está disponível apenas no PS2.");
@@ -29,6 +29,7 @@ internal static class ConsoleLaunch
         var choices = settings.Choices(console, gameId);
         string[] arguments = [];
         string? notice = null;
+        var ps3Folder = "";
         if (console == Platforms.Ps2)
         {
             var bios = Ps2Bios.Discover(settings.Ps2BiosDirectory);
@@ -38,7 +39,7 @@ internal static class ConsoleLaunch
             GameControls.Apply(data, console, "", gameId);
             // Without its interface, PCSX2 opens a window that only has the image.
             if (mode == LaunchModes.Bios) arguments = ["-nogui", "-nofullscreen", "-bios"];
-            else if (gamePath is not null) arguments = ["-nogui", "-nofullscreen", "--", gamePath];
+            else if (gamePath is not null) arguments = ["-nogui", "-nofullscreen", .. Saved(), "--", gamePath];
             // PCSX2 adds its own name to this path, which results in the profile folder.
             if (bundled is not null) arguments = ["-datapath", data, .. arguments];
         }
@@ -46,23 +47,28 @@ internal static class ConsoleLaunch
         {
             var folder = Rpcs3.Folder(settings, data, bundled is not null);
             if (bundled is not null) installation = Rpcs3.Prepare(data, folder, gamePath is not null, bundled);
+            ps3Folder = folder;
             Rpcs3.ApplyGeneral(data, folder, choices);
             GameControls.Apply(data, console, folder, gameId);
             Rpcs3.ApplyHotkeys(data, folder, settings);
             Rpcs3.SyncGames(data, folder, ConsoleCatalog.Scan(settings, Platforms.Ps3, folder));
             if (gamePath is not null)
             {
-                arguments = ["--no-gui", gamePath];
+                // The state already has the path of the game.
+                arguments = ["--no-gui", .. state is null ? [gamePath] : Saved()];
                 if (!Rpcs3.IsPrepared(folder, gamePath)) notice = PreparationNotice;
             }
         }
         else
         {
-            (installation, arguments) = Ares.Prepare(data, settings, choices, bundled!, gamePath);
+            (installation, arguments) = Ares.Prepare(data, settings, choices, bundled!, gamePath, Saved());
         }
+
+        string[] Saved() => state is null ? [] : SaveStates.Arguments(console, data, gamePath!, state);
 
         return new()
         {
+            States = gamePath is null ? null : SaveStates.Source(console, data, ps3Folder, gamePath),
             Platform = console, Mode = mode, Application = emulator, Installation = installation, Arguments = arguments,
             Label = name ?? (gamePath is not null ? Paths.Stem(gamePath) : mode == LaunchModes.Bios ? "Menu da BIOS" : "Interface do " + emulator),
             GameId = gameId,

@@ -1,7 +1,7 @@
 import type { ControllerPort, Controls, ControlsConsole } from '../domain/controls';
 import type { ConsoleId, LibraryGame, PlatformId } from '../domain/games';
 import type { BiosOption, GeneralChoices, Hotkeys, ReplaceableConsole, SettingKey, Settings, StartMode } from '../domain/settings';
-import type { DisplayMode, LaunchMode, PadAction, Session, Viewport, WindowAction } from '../domain/session';
+import type { DisplayMode, LaunchMode, PadAction, SavedState, Session, Viewport, WindowAction } from '../domain/session';
 import type { UpdateStatus } from '../domain/update';
 
 export interface Snapshot {
@@ -44,7 +44,10 @@ export interface DesktopApi {
   launchPcGame(gameId: string, tv?: boolean): Promise<void>;
   toggleFavorite(gameId: string): Promise<void>;
   showInFolder(gameId: string): Promise<void>;
-  launch(consoleId: ConsoleId, mode: LaunchMode, gameId?: string, tv?: boolean): Promise<void>;
+  launch(consoleId: ConsoleId, mode: LaunchMode, gameId?: string, tv?: boolean, stateId?: string): Promise<void>;
+  /** The most recent ones come first. */
+  savedStates(gameId: string): Promise<SavedState[]>;
+  deleteSavedState(gameId: string, stateId: string): Promise<void>;
   chooseGame(consoleId: ConsoleId, directory: boolean): Promise<void>;
   stop(): Promise<void>;
   detach(): Promise<void>;

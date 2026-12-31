@@ -29,10 +29,16 @@ internal interface IGameRuntime
     IWindowBridge OpenBridge(int processId, LaunchPlan plan, string display, Action<string> line, Action unavailable);
 }
 
+internal interface IStateWatcher
+{
+    void Begin(LaunchPlan plan);
+    void End();
+}
+
 internal sealed class GameSessions(
     AppState state, ISessionWindow window, IGameRuntime runtime,
     Func<Func<Settings, Settings>, Task> saveSettings, Action publish,
-    Func<DateTimeOffset>? clock = null, Func<TimeSpan, CancellationToken, Task>? delay = null)
+    Func<DateTimeOffset>? clock = null, Func<TimeSpan, CancellationToken, Task>? delay = null, IStateWatcher? states = null)
 {
     private const string DirectDisplay = "direct";
     private static readonly TimeSpan CloseTimeout = TimeSpan.FromMilliseconds(2200);
@@ -57,6 +63,9 @@ internal sealed class GameSessions(
     private Running? running;
     private Viewport? viewport;
     private bool launching;
+
+    // Where the game is in the page, which has no part of it in the fullscreen.
+    public Viewport? GameArea => viewport;
 
     public bool Active => launching || running is not null;
 
@@ -140,6 +149,7 @@ internal sealed class GameSessions(
     {
         if (running != tracked) return;
         _ = RecordElapsed(tracked);
+        states?.End();
         tracked.Bridge?.Close();
         tracked.Closing?.Cancel();
         tracked.Release?.TrySetResult(true);
@@ -234,6 +244,7 @@ internal sealed class GameSessions(
             EndSession(tracked, "Não foi possível abrir " + plan.Application + ". " + error.Message + elevation);
             return;
         }
+        states?.Begin(plan);
         try
         {
             tracked.Bridge = runtime.OpenBridge(processId, plan, plan.DirectWindow ? DirectDisplay : display,
@@ -410,6 +421,7 @@ internal sealed class GameSessions(
             SendBridge("detach");
             await Task.WhenAny(current.Release.Task, delay(ReleaseTimeout, CancellationToken.None));
         }
+        states?.End();
         await RecordElapsed(current);
         current.Bridge?.Close();
     }
