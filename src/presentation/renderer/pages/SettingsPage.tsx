@@ -97,7 +97,7 @@ function StartCard({ mode, disabled, run, desktop }: { mode: StartMode; disabled
 }
 
 const updateDescriptions: Record<UpdateStatus['phase'], (update: UpdateStatus) => string> = {
-  unsupported: () => 'As atualizações automáticas funcionam no executável portátil do EmulaGames.',
+  unsupported: () => 'As atualizações automáticas funcionam no EmulaGames instalado e no executável portátil.',
   idle: () => 'O EmulaGames procura versões novas automaticamente.',
   checking: () => 'Procurando uma versão nova…',
   current: () => 'Você está usando a versão mais recente.',
@@ -125,6 +125,18 @@ function UpdateAccess({ saved, disabled, run, desktop }: { saved: boolean; disab
       {saved && <Button color="error" disabled={disabled} onClick={() => run(() => desktop!.clearUpdateToken())}>Remover código</Button>}
     </Box>
   </Box>;
+}
+
+function InstallCard({ disabled, run, desktop }: { disabled: boolean; run: Run; desktop?: DesktopApi }) {
+  return <Card component="section" aria-labelledby="install-title" sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 3, mb: 2, px: 3, py: 2.5 }}>
+    <Box sx={{ flex: 1, minWidth: 260 }}>
+      <Typography id="install-title" variant="h2">Instalar no computador</Typography>
+      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+        O EmulaGames abre mais rápido e ganha atalhos na Área de Trabalho e no Menu Iniciar. Os jogos, os saves e as configurações continuam os mesmos.
+      </Typography>
+    </Box>
+    <Button variant="contained" disabled={disabled} onClick={() => run(() => desktop!.installApp())}>Instalar agora</Button>
+  </Card>;
 }
 
 function UpdateCard({ state, disabled, run, desktop }: { state: Snapshot; disabled: boolean; run: Run; desktop?: DesktopApi }) {
@@ -188,6 +200,7 @@ export function SettingsPage({ state, ready, busy, run, desktop, reviewPcGames, 
     <GeneralCard settings={state.settings} disabled={disabled} run={run} desktop={desktop}/>
     <HotkeysCard hotkeys={state.settings.hotkeys} disabled={disabled} run={run} desktop={desktop}/>
     <BackupCard disabled={disabled || !!state.session} run={run} desktop={desktop}/>
+    {state.portable && <InstallCard disabled={disabled || !!state.session} run={run} desktop={desktop}/>}
     <UpdateCard state={state} disabled={disabled} run={run} desktop={desktop}/>
     <Card component="section" aria-labelledby="setup-title" sx={{ display: 'flex', alignItems: 'center', gap: 3, mb: 2, px: 3, py: 2.5 }}>
       <Box role="img" aria-label={done + ' de ' + checks.length + ' itens prontos'} sx={{ position: 'relative', display: 'grid', placeItems: 'center', flex: 'none' }}>

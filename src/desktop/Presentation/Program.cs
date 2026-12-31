@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Windows.Forms;
 using EmulaGames.Application;
 using EmulaGames.Domain;
@@ -15,8 +16,10 @@ internal static class Program
     private const string Name = "EmulaGames";
 
     [STAThread]
-    private static int Main()
+    private static int Main(string[] arguments)
     {
+        // The installer asks this before it replaces the current version.
+        if (arguments.Length == 1 && arguments[0] == "--check") return Check();
         FormsApplication.EnableVisualStyles();
         var profile = ProfileDirectory();
         using var instance = new SingleInstance(profile);
@@ -46,7 +49,31 @@ internal static class Program
             }
         }, null);
         FormsApplication.Run();
+        InstallUpdate();
         return exitCode;
+    }
+
+    private static InstalledUpdates? installedUpdates;
+    private static bool windowsIsClosing;
+
+    private static void InstallUpdate()
+    {
+        // Windows would interrupt the change halfway. The update waits for the next time.
+        if (windowsIsClosing || installedUpdates?.Command(Process.GetCurrentProcess().Id) is not { } command) return;
+        try { using (Process.Start(command)) { } }
+        catch (System.ComponentModel.Win32Exception) { /* The current version continues. */ }
+    }
+
+    // Everything that the application needs to open has to be in its folder.
+    private static int Check()
+    {
+        try
+        {
+            var folder = AppContext.BaseDirectory;
+            foreach (var reference in typeof(Program).Assembly.GetReferencedAssemblies()) System.Reflection.Assembly.Load(reference);
+            return new[] { "window-bridge.exe", "WebView2Loader.dll", @"ui\index.html", @"ui\app.js" }.All(file => File.Exists(Path.Combine(folder, file))) ? 0 : 1;
+        }
+        catch (Exception error) when (error is BadImageFormatException || Files.IsAccessError(error)) { return 1; }
     }
 
     // Windows 11 always includes the runtime, but some Windows 10 installations do not.
@@ -94,18 +121,21 @@ internal static class Program
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
         var (settings, notice) = store.Load();
         var accessToken = new AccessToken(Path.Combine(profile, "github-access.bin"));
-        // Only the portable launcher can replace the executable, so other runs do not look for updates.
-        var updateAdapters = AbsolutePath("EMULAGAMES_UPDATE_REQUEST") is { } request
+        // Only an installation and the portable launcher can replace the program, so other runs do not look for updates.
+        var installation = AppInstallation.Find(AppContext.BaseDirectory);
+        installedUpdates = installation is null ? null : new(new(), () => accessToken.Value, profile, installation);
+        var portableUpdates = installation is null && AbsolutePath("EMULAGAMES_UPDATE_REQUEST") is { } request
             ? new PortableUpdates(new(), () => accessToken.Value, profile, request) : null;
+        ReleaseUpdates? updateAdapters = installedUpdates is null ? portableUpdates : installedUpdates;
         // The portable launcher tells where the bundled emulators are. Other runs may point to a generated executable.
-        var package = AbsolutePath("EMULAGAMES_PACKAGE");
+        var package = installation?.Setup ?? AbsolutePath("EMULAGAMES_PACKAGE");
         var emulators = await Task.Run(() => new[] { (Console: Platforms.Ps2, Name: "pcsx2"), (Console: Platforms.Snes, Name: "ares"), (Console: Platforms.Ps3, Name: "rpcs3") }
             .Select(item => (item.Console, Emulator: BundledEmulator.Find(package, item.Name)))
             .Where(item => item.Emulator is not null).ToDictionary(item => item.Console, item => item.Emulator!));
         var bundled = emulators.ToDictionary(item => item.Key, item => item.Value.Version);
         var state = new AppState
         {
-            Settings = settings, Bundled = bundled, Notice = notice, Version = FormsApplication.ProductVersion,
+            Settings = settings, Bundled = bundled, Notice = notice, Version = FormsApplication.ProductVersion, Portable = portableUpdates is not null,
             Update = new(updateAdapters is null ? "unsupported" : "idle"),
         };
         Report(64, "Configurações carregadas");
@@ -118,14 +148,19 @@ internal static class Program
         var states = new SaveStates(profile, () => window.CaptureGame(sessions.GameArea));
         sessions = new(state, window, runtime, library.SaveSettings, Publish, states: states);
         var updates = new AppUpdates(state, updateAdapters, () => sessions.Active, window.Close, Publish);
-        actions = new(state, profile, library, sessions, updates, accessToken, window, new WindowsShell(), () => progress, Publish, states, emulators);
+        actions = new(state, profile, library, sessions, updates, accessToken, window, new WindowsShell(), () => progress, Publish, states, emulators,
+            portableUpdates is null ? null : portableUpdates.RequestSetup);
 
         window.GotFocusAgain += sessions.OnFocus;
         window.WasMinimized += sessions.OnMinimize;
         window.WasRestored += sessions.OnRestore;
         window.ModeChanged += sessions.OnWindowModeChanged;
         window.FullscreenKeyPressed += () => { if (state.Session is { Fullscreen: true }) sessions.LeaveFullscreen(); };
-        window.FormClosed += (_, _) => updates.Stop();
+        window.FormClosed += (_, closed) =>
+        {
+            windowsIsClosing = closed.CloseReason == CloseReason.WindowsShutDown;
+            updates.Stop();
+        };
         ConfirmClose(window, state, sessions);
         instance.OnOpened(() => context.Post(_ => window.ShowAgain(), null));
 

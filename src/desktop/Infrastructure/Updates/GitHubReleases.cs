@@ -99,7 +99,7 @@ internal sealed class GitHubReleases
 
     private static string Hex(byte[] hash) => BitConverter.ToString(hash).Replace("-", "").ToLowerInvariant();
 
-    private static bool HasHash(string file, string sha256)
+    public static bool HasHash(string file, string sha256)
     {
         try
         {

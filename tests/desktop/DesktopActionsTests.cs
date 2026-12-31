@@ -108,7 +108,7 @@ public sealed class DesktopActionsTests : IDisposable
         ];
         var json = JsonSerializer.SerializeToElement(await Invoke("snapshot"), new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
         Assert.Equal(
-            ["settings", "bios", "games", "installed", "bundled", "ps3Firmware", "ps3Folder", "session", "notice", "version", "update", "updateTokenSaved"],
+            ["settings", "bios", "games", "installed", "bundled", "ps3Firmware", "ps3Folder", "session", "notice", "version", "portable", "update", "updateTokenSaved"],
             json.EnumerateObject().Select(member => member.Name));
         Assert.Equal(JsonValueKind.Null, json.GetProperty("session").ValueKind);
         Assert.Equal("ISO", json.GetProperty("games")[0].GetProperty("format").GetString());

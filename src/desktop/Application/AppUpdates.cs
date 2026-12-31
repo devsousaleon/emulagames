@@ -8,7 +8,7 @@ internal interface IUpdateAdapters
     // Only returns a file whose content matches the hash of the release.
     Task<string> Download(Release release, Action<int> progress);
     Task Prune();
-    // The portable launcher reads this request after the application exits.
+    // The portable launcher or the installer continues after the application exits.
     Task RequestInstall(string file, Release release, bool restart);
 }
 

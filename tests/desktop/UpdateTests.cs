@@ -179,6 +179,34 @@ public sealed class UpdateTests : IDisposable
         Assert.Null(new AccessToken(file).Value);
     }
 
+    [Fact]
+    public async Task O_aplicativo_instalado_entrega_a_nova_versao_ao_instalador_dela()
+    {
+        folder.Write(@"EmulaGames\app\EmulaGames.exe", "");
+        Assert.Null(AppInstallation.Find(folder["EmulaGames", "app"]));
+        folder.Write(@"EmulaGames\EmulaGames-Setup.exe", "");
+        Assert.Null(AppInstallation.Find(folder["EmulaGames"]));
+        var installation = AppInstallation.Find(folder["EmulaGames", "app"] + "\\")!;
+        Assert.Equal(folder["EmulaGames", "EmulaGames-Setup.exe"], installation.Setup);
+        Assert.Null(installation.FailedVersion);
+
+        var updates = new InstalledUpdates(new(), () => null, folder["perfil"], installation);
+        Assert.Null(updates.Command(7));
+        var file = folder.Write("novo.exe", "nova versão");
+        using var algorithm = System.Security.Cryptography.SHA256.Create();
+        var hash = BitConverter.ToString(algorithm.ComputeHash(File.ReadAllBytes(file))).Replace("-", "").ToLowerInvariant();
+        await updates.RequestInstall(file, Published with { Sha256 = hash }, false);
+        Assert.Equal("--update 7", updates.Command(7)!.Arguments);
+        await updates.RequestInstall(file, Published with { Sha256 = hash }, true);
+        Assert.Equal("--update 7 restart", updates.Command(7)!.Arguments);
+        // Another program may have changed the file after the download.
+        File.AppendAllText(file, "x");
+        Assert.Null(updates.Command(7));
+
+        folder.Write(@"EmulaGames\falha.txt", "0.3.0");
+        Assert.Equal("0.3.0", installation.FailedVersion);
+    }
+
     private sealed class Adapters : IUpdateAdapters
     {
         public List<string> Calls { get; } = [];

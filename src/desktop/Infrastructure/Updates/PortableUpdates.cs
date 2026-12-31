@@ -3,12 +3,12 @@ using EmulaGames.Domain;
 
 namespace EmulaGames.Infrastructure.Updates;
 
-internal sealed class PortableUpdates(GitHubReleases releases, Func<string?> getToken, string userData, string requestFile) : IUpdateAdapters
+internal abstract class ReleaseUpdates(GitHubReleases releases, Func<string?> getToken, string userData) : IUpdateAdapters
 {
     private readonly string directory = Path.Combine(userData, "updates");
     private string? releaseToken;
 
-    public async Task<Release> Latest()
+    public virtual async Task<Release> Latest()
     {
         releaseToken = null;
         // A public repository needs no token, so an expired one must not block the update.
@@ -30,6 +30,15 @@ internal sealed class PortableUpdates(GitHubReleases releases, Func<string?> get
         catch (Exception error) when (Files.IsAccessError(error)) { }
     });
 
-    public Task RequestInstall(string file, Release release, bool restart) =>
+    public abstract Task RequestInstall(string file, Release release, bool restart);
+}
+
+internal sealed class PortableUpdates(GitHubReleases releases, Func<string?> getToken, string userData, string requestFile)
+    : ReleaseUpdates(releases, getToken, userData)
+{
+    // The portable launcher installs EmulaGames after the application exits.
+    public void RequestSetup() => Files.WriteAtomic(requestFile + ".install", "");
+
+    public override Task RequestInstall(string file, Release release, bool restart) =>
         Task.Run(() => Files.WriteAtomic(requestFile, string.Join("\n", file, release.Sha256, restart ? "restart" : "exit")));
 }

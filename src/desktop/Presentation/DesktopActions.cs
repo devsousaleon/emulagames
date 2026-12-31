@@ -46,7 +46,7 @@ internal sealed class DesktopActions
 
     public DesktopActions(
         AppState state, string userData, GameLibrary library, GameSessions sessions, AppUpdates updates, AccessToken accessToken,
-        IDesktopWindow window, ISystemShell shell, Func<StartupProgress> getStartup, Action publish, SaveStates states, IReadOnlyDictionary<string, BundledEmulator>? emulators = null)
+        IDesktopWindow window, ISystemShell shell, Func<StartupProgress> getStartup, Action publish, SaveStates states, IReadOnlyDictionary<string, BundledEmulator>? emulators = null, Action? requestSetup = null)
     {
         (this.state, this.userData, this.library, this.sessions) = (state, userData, library, sessions);
         (this.updates, this.accessToken, this.window, this.shell, this.publish) = (updates, accessToken, window, shell, publish);
@@ -92,6 +92,13 @@ internal sealed class DesktopActions
         On("windowAction", args => sessions.WindowAction(Text(args, 0)));
         On("checkForUpdate", _ => updates.Check());
         On("installUpdate", _ => updates.InstallNow());
+        On("installApp", _ =>
+        {
+            if (requestSetup is null) throw new InvalidOperationException("O EmulaGames já está instalado.");
+            if (sessions.Active) throw new InvalidOperationException("Encerre o jogo antes de instalar o EmulaGames.");
+            requestSetup();
+            window.Close();
+        });
         On("setUpdateToken", args => ChangeUpdateToken(() => accessToken.Set(Text(args, 0))));
         On("clearUpdateToken", _ => ChangeUpdateToken(accessToken.Clear));
         On("openUpdateTokenPage", _ => shell.OpenPage(UpdateTokenPage));
@@ -131,7 +138,7 @@ internal sealed class DesktopActions
         state.Settings, state.Bios,
         // The serializer only writes the fields of each kind of game when the items are plain objects.
         Games = state.Games.Cast<object>(),
-        state.Installed, state.Bundled, state.Ps3Firmware, state.Ps3Folder, state.Session, state.Notice, state.Version, state.Update,
+        state.Installed, state.Bundled, state.Ps3Firmware, state.Ps3Folder, state.Session, state.Notice, state.Version, state.Portable, state.Update,
         UpdateTokenSaved = accessToken.Value is not null,
     };
 

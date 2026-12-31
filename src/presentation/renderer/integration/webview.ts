@@ -73,6 +73,7 @@ export function connectWebView(webview: WebView): DesktopApi {
     windowAction: action => call('windowAction', action),
     checkForUpdate: () => call('checkForUpdate'),
     installUpdate: () => call('installUpdate'),
+    installApp: () => call('installApp'),
     setUpdateToken: token => call('setUpdateToken', token),
     clearUpdateToken: () => call('clearUpdateToken'),
     openUpdateTokenPage: () => call('openUpdateTokenPage'),

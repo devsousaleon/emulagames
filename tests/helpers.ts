@@ -12,6 +12,6 @@ export function makeState(): Snapshot {
   };
   return {
     settings, bios: [], games: [], installed: { ps2: false, ps3: false, snes: false }, bundled: {},
-    ps3Firmware: false, ps3Folder: '', session: null, notice: '', version: '0.2.0', update: { phase: 'idle' }, updateTokenSaved: false,
+    ps3Firmware: false, ps3Folder: '', session: null, notice: '', version: '0.2.0', portable: false, update: { phase: 'idle' }, updateTokenSaved: false,
   };
 }

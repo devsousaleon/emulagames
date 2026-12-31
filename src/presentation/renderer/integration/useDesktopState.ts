@@ -18,6 +18,7 @@ const empty: Snapshot = {
   session: null,
   notice: '',
   version: '',
+  portable: false,
   update: { phase: 'unsupported' },
   updateTokenSaved: false,
 };

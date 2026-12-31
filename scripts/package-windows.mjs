@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { cp, mkdir, mkdtemp, realpath, rename, rm, stat } from 'node:fs/promises';
+import { cp, link, mkdir, mkdtemp, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { packEmulators } from './emulators.mjs';
@@ -14,10 +14,12 @@ const releaseDirectory = join(root, 'dist');
 const brand = join(root, 'src/presentation/renderer/assets/brand');
 const application = join(buildDirectory, 'dotnet/bin/EmulaGames.Desktop/release');
 const executable = 'EmulaGames.exe';
+// The same file installs EmulaGames when it has this name.
+const setup = 'EmulaGames-Setup.exe';
 const windows = process.env.SystemRoot ?? 'C:/Windows';
 const compiler = join(windows, 'Microsoft.NET/Framework64/v4.0.30319/csc.exe');
 
-function createPortable(runtime, archive, launcher, emulators) {
+function createPortable(runtime, archive, launcher, emulators, version) {
   const powershell = join(windows, 'System32/WindowsPowerShell/v1.0/powershell.exe');
   execFileSync(powershell, [
     '-NoProfile', '-NonInteractive', '-Command',
@@ -38,7 +40,7 @@ function createPortable(runtime, archive, launcher, emulators) {
     '/resource:' + join(brand, 'controller.png') + ',EmulaGames.Controller',
     '/resource:' + archive + ',EmulaGames.Runtime',
     ...emulators.map(({ name, file }) => '/resource:' + file + ',' + name), '/out:' + launcher,
-    join(root, 'src/native/portable-launcher/PortableLauncher.cs'),
+    ...['PortableLauncher.cs', 'Installer.cs'].map(file => join(root, 'src/native/portable-launcher', file)), version,
   ], { stdio: 'inherit', windowsHide: true });
 }
 
@@ -69,7 +71,11 @@ try {
   });
   for (const file of [executable, 'window-bridge.exe', 'WebView2Loader.dll', 'ui/index.html', 'ui/app.js']) await stat(join(runtime, file));
   await mkdir(prepared);
-  createPortable(runtime, join(working, 'runtime.zip'), join(prepared, executable), await packEmulators(root, compiler));
+  const versionFile = join(working, 'Version.cs');
+  const { version } = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
+  await writeFile(versionFile, `[assembly: System.Reflection.AssemblyVersion("${version}")]\n[assembly: System.Reflection.AssemblyFileVersion("${version}")]\n`);
+  createPortable(runtime, join(working, 'runtime.zip'), join(prepared, executable), await packEmulators(root, compiler), versionFile);
+  await link(join(prepared, executable), join(prepared, setup));
 
   if (await checkDirectory(releaseDirectory)) {
     await rename(releaseDirectory, previous);
@@ -85,6 +91,7 @@ try {
     }
     throw error;
   }
+  console.log(join(releaseDirectory, setup));
   console.log(join(releaseDirectory, executable));
 } finally {
   if (!retainPrevious && await checkDirectory(working)) {

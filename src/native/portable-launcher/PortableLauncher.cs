@@ -18,7 +18,7 @@ internal static class PortableLauncher
 {
     private static readonly Assembly Package = Assembly.GetExecutingAssembly();
 
-    private static readonly string Executable = Package.Location;
+    public static readonly string Executable = Package.Location;
     private static readonly string Replaced = Executable + ".emulagames-old";
     private static readonly string Incoming = Executable + ".emulagames-new";
 
@@ -39,6 +39,7 @@ internal static class PortableLauncher
         private readonly Font details = new Font("Segoe UI", 10);
         private volatile Step step = new Step(1, "Preparando o EmulaGames");
         private readonly string progressFile;
+        private volatile bool followsApplication;
         private bool canClose;
 
         public StartupWindow(string progressFile)
@@ -66,7 +67,21 @@ internal static class PortableLauncher
 
         public void Report(int percent, string label)
         {
+            // The last steps wait for the application, which tells its own progress.
+            followsApplication = label == "Abrindo o EmulaGames";
             step = new Step(percent, label);
+        }
+
+        // The application had its own window until now.
+        public void ShowAgain()
+        {
+            BeginInvoke((Action)delegate {
+                step = new Step(1, "Instalando o EmulaGames");
+                Text = "EmulaGames — Instalando";
+                animation.Start();
+                Show();
+                Activate();
+            });
         }
 
         public void Complete()
@@ -78,14 +93,14 @@ internal static class PortableLauncher
 
         private void ReadDesktopProgress()
         {
-            if (step.Percent < 49 || !File.Exists(progressFile)) return;
+            if (!followsApplication || !File.Exists(progressFile)) return;
             try
             {
                 string[] lines = File.ReadAllLines(progressFile, Encoding.UTF8);
                 int percent;
                 if (lines.Length < 2 || !Int32.TryParse(lines[0], out percent) ||
                     percent < step.Percent || percent > 100) return;
-                Report(percent, lines[1]);
+                step = new Step(percent, lines[1]);
                 if (percent == 100)
                 {
                     animation.Stop();
@@ -144,20 +159,136 @@ internal static class PortableLauncher
     }
 
     [STAThread]
-    private static int Main()
+    private static int Main(string[] arguments)
     {
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
+        string action = arguments.Length > 0 ? arguments[0] : "";
+        bool quiet = Array.IndexOf(arguments, "--quiet") > 0;
+        int process = 0;
+        if (arguments.Length > 1) Int32.TryParse(arguments[1], out process);
+        try
+        {
+            if (action == "--uninstall") return Installer.AskUninstall(quiet);
+            if (action == "--remove") return Installer.Remove(process, quiet);
+            // Without a new start, the user has already closed the application and does not need to see the change.
+            if (action == "--update" && arguments.Length == 2) return UpdateSilently(process);
+        }
+        catch (Exception error)
+        {
+            if (action != "--update") MessageBox.Show(error.Message, "EmulaGames", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return 1;
+        }
+        if (action == "--update") return Show((progress, splash) => Update(process, progress, splash));
+        if (Path.GetFileName(Executable).IndexOf("setup", StringComparison.OrdinalIgnoreCase) >= 0) return Show(InstallAndOpen);
+        if (OpenInstalled()) return 0;
+        return Show(Start);
+    }
+
+    // Who opens this file after an installation goes to the installed version, unless it is older.
+    private static bool OpenInstalled()
+    {
+        if (!String.IsNullOrEmpty(Environment.GetEnvironmentVariable("ARCADE_DATA_DIR"))) return false;
+        try
+        {
+            Version installed = Installer.InstalledVersion();
+            if (installed == null || installed < OwnVersion) return false;
+            using (Installer.Open(null)) return true;
+        }
+        catch (System.ComponentModel.Win32Exception) { return false; }
+    }
+
+    private static Version OwnVersion
+    {
+        get
+        {
+            Version version = Package.GetName().Version;
+            return new Version(version.Major, version.Minor, version.Build);
+        }
+    }
+
+    public static void WaitForExit(int id)
+    {
+        try { using (Process process = Process.GetProcessById(id)) process.WaitForExit(30000); }
+        catch (ArgumentException) { /* It has already exited. */ }
+        catch (InvalidOperationException) { }
+    }
+
+    private static int InstallAndOpen(string progressFile, StartupWindow splash)
+    {
+        Version installed = Installer.InstalledVersion();
+        if (installed != null && installed > OwnVersion && MessageBox.Show("A versão " + installed + ", mais nova, já está instalada.\n\nDeseja trocá-la pela " + OwnVersion + "?",
+            "EmulaGames", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return 1;
+        return InstallAndOpen(progressFile, splash, Installer.AskToClose);
+    }
+
+    private static int InstallAndOpen(string progressFile, StartupWindow splash, Func<bool> tryAgain)
+    {
+        Installer.Install(splash.Report, tryAgain);
+        splash.Report(96, "Abrindo o EmulaGames");
+        using (Process app = Installer.Open(progressFile))
+        {
+            if (Opened(app, progressFile))
+            {
+                Installer.Confirm();
+                return 0;
+            }
+            Installer.ReturnToPrevious(OwnVersion);
+            throw new InvalidOperationException("A versão " + OwnVersion + " não abriu neste computador.");
+        }
+    }
+
+    // The application writes 100 when its window is ready. Who closes it before that does not mean a failure.
+    private static bool Opened(Process app, string progressFile)
+    {
+        var limit = Stopwatch.StartNew();
+        while (limit.Elapsed < TimeSpan.FromMinutes(4))
+        {
+            if (app.WaitForExit(200)) return app.ExitCode == 0;
+            try { if (File.Exists(progressFile) && File.ReadAllText(progressFile).StartsWith("100", StringComparison.Ordinal)) return true; }
+            catch (IOException) { }
+        }
+        app.Kill();
+        app.WaitForExit(10000);
+        return false;
+    }
+
+    private static int UpdateSilently(int process)
+    {
+        WaitForExit(process);
+        Installer.Install(delegate { }, null);
+        Installer.Confirm();
+        return 0;
+    }
+
+    private static int Update(int process, string progressFile, StartupWindow splash)
+    {
+        splash.Text = "EmulaGames — Atualizando";
+        splash.Report(1, "Fechando a versão anterior");
+        WaitForExit(process);
+        try { return InstallAndOpen(progressFile, splash, null); }
+        catch (Exception error)
+        {
+            if (Installer.InstalledVersion() == null) throw;
+            MessageBox.Show("Não foi possível instalar a atualização. A versão anterior será aberta novamente.\n\n" + error.Message,
+                "EmulaGames", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            using (Installer.Open(null)) return 1;
+        }
+    }
+
+    private static int Show(Func<string, StartupWindow, int> work)
+    {
         string temp = Path.GetFullPath(Path.GetTempPath());
         string directory = Path.Combine(temp, "EmulaGames-" + Guid.NewGuid().ToString("N"));
         string progress = Path.Combine(directory, "startup.txt");
         int result = 1;
         using (var splash = new StartupWindow(progress))
         {
+            Directory.CreateDirectory(directory);
             splash.Shown += async delegate {
                 try
                 {
-                    result = await Task.Run(() => Start(directory, progress, splash));
+                    result = await Task.Run(() => work(progress, splash));
                 }
                 catch (Exception error)
                 {
@@ -182,28 +313,17 @@ internal static class PortableLauncher
         return stream;
     }
 
-    private static int Start(string directory, string progressFile, StartupWindow splash)
+    public static void Extract(string folder, Action<int, string> report, int start, int end)
     {
-        Task.Run((Action)RemoveReplaced);
-        Directory.CreateDirectory(directory);
-        string archive = Path.Combine(directory, "runtime.zip");
-        using (Stream resource = OpenResource("EmulaGames.Runtime"))
-        using (FileStream output = File.Create(archive))
-        {
-            CopyProgress(resource, output, resource.Length, 0, resource.Length, 2, 21,
-                "Preparando os arquivos", splash);
-        }
-
-        string runtime = Path.Combine(directory, "app");
-        string prefix = runtime + Path.DirectorySeparatorChar;
-        using (ZipArchive zip = ZipFile.OpenRead(archive))
+        string prefix = folder + Path.DirectorySeparatorChar;
+        using (var zip = new ZipArchive(OpenResource("EmulaGames.Runtime")))
         {
             long total = 0;
             foreach (ZipArchiveEntry entry in zip.Entries) total += entry.Length;
             long done = 0;
             foreach (ZipArchiveEntry entry in zip.Entries)
             {
-                string target = Path.GetFullPath(Path.Combine(runtime, entry.FullName));
+                string target = Path.GetFullPath(Path.Combine(folder, entry.FullName));
                 if (!target.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("O pacote contém um caminho inválido.");
                 if (String.IsNullOrEmpty(entry.Name))
@@ -214,12 +334,18 @@ internal static class PortableLauncher
                 Directory.CreateDirectory(Path.GetDirectoryName(target));
                 using (Stream source = entry.Open())
                 using (FileStream output = File.Create(target))
-                    CopyProgress(source, output, entry.Length, done, total, 21, 49,
-                        "Extraindo o EmulaGames", splash);
+                    CopyProgress(source, output, entry.Length, done, total, start, end,
+                        "Extraindo o EmulaGames", report);
                 done += entry.Length;
             }
         }
-        File.Delete(archive);
+    }
+
+    private static int Start(string progressFile, StartupWindow splash)
+    {
+        Task.Run((Action)RemoveReplaced);
+        string directory = Path.GetDirectoryName(progressFile), runtime = Path.Combine(directory, "app");
+        Extract(runtime, splash.Report, 2, 49);
         var start = new ProcessStartInfo(Path.Combine(runtime, "EmulaGames.exe"))
         {
             WorkingDirectory = runtime,
@@ -234,6 +360,12 @@ internal static class PortableLauncher
         using (Process app = Process.Start(start))
         {
             app.WaitForExit();
+            if (File.Exists(updateRequest + ".install"))
+            {
+                File.Delete(progressFile);
+                splash.ShowAgain();
+                return InstallAndOpen(progressFile, splash);
+            }
             ApplyUpdate(updateRequest);
             return app.ExitCode;
         }
@@ -293,7 +425,7 @@ internal static class PortableLauncher
     }
 
     private static void CopyProgress(Stream source, Stream target, long size, long done, long total,
-        int start, int end, string label, StartupWindow splash)
+        int start, int end, string label, Action<int, string> report)
     {
         byte[] buffer = new byte[128 * 1024];
         long copied = 0;
@@ -306,7 +438,7 @@ internal static class PortableLauncher
             int percent = start + (int)((done + copied) * (end - start) / Math.Max(1, total));
             if (percent != last)
             {
-                splash.Report(percent, label);
+                report(percent, label);
                 last = percent;
             }
         }

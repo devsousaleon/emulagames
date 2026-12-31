@@ -18,5 +18,7 @@ internal sealed class AppState
     public Session? Session { get; set; }
     public string Notice { get; set; } = "";
     public string Version { get; set; } = "";
+    // Runs from the portable executable, so it may still be installed.
+    public bool Portable { get; set; }
     public UpdateStatus Update { get; set; } = new("idle");
 }

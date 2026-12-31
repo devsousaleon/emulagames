@@ -17,6 +17,8 @@ export interface Snapshot {
   session: Session | null;
   notice: string;
   version: string;
+  /** Runs from the portable executable, so it may still be installed. */
+  portable: boolean;
   update: UpdateStatus;
   updateTokenSaved: boolean;
 }
@@ -67,6 +69,8 @@ export interface DesktopApi {
   windowAction(action: WindowAction): Promise<void>;
   checkForUpdate(): Promise<void>;
   installUpdate(): Promise<void>;
+  /** Closes the application, and the installed version opens in its place. */
+  installApp(): Promise<void>;
   setUpdateToken(token: string): Promise<void>;
   clearUpdateToken(): Promise<void>;
   openUpdateTokenPage(): Promise<void>;
