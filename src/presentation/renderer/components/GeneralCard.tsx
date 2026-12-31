@@ -7,7 +7,7 @@ import type { GeneralChoices, Settings } from '../../../domain/settings';
 import { platformNames } from '../app/games';
 import type { Run } from '../integration/useDesktopState';
 
-type Option = { value: number | boolean; label: string };
+type Option = { value: number | boolean | string; label: string };
 
 const volumes = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 125, 150, 200];
 export const generalRows: { key: keyof GeneralChoices; label: string; detail: string; options: Option[]; except?: ConsoleId; console?: ConsoleId; separate?: ConsoleId }[] = [
@@ -22,6 +22,8 @@ export const generalRows: { key: keyof GeneralChoices; label: string; detail: st
     options: [0, 2, 4, 8, 16].map(value => ({ value, label: value ? value + '×' : 'Original' })) },
   { key: 'sharpen', label: 'Realce de nitidez', detail: 'Deixa os contornos mais definidos. No PS3, age ao ampliar a imagem.', except: 'snes', options: [{ value: true, label: 'Ligado' }, { value: false, label: 'Desligado' }] },
   { key: 'showFps', label: 'Mostrar FPS', detail: 'Quadros por segundo no canto da tela.', except: 'snes', options: [{ value: true, label: 'Sim' }, { value: false, label: 'Não' }] },
+  { key: 'screenFilter', label: 'Filtro de tela', detail: 'Imita uma TV antiga ou suaviza os contornos dos desenhos.', console: 'snes',
+    options: [{ value: 'none', label: 'Sem filtro' }, { value: 'curved', label: 'TV antiga curva' }, { value: 'flat', label: 'TV antiga plana' }, { value: 'smooth', label: 'Contornos suaves' }] },
 ];
 
 export function GeneralCard({ settings, disabled, run, desktop }: { settings: Settings; disabled: boolean; run: Run; desktop?: DesktopApi }) {
@@ -50,13 +52,13 @@ export function GeneralCard({ settings, disabled, run, desktop }: { settings: Se
       <Box component="table" sx={{ width: '100%', minWidth: 780, borderCollapse: 'collapse', '& th, & td': { py: 1, pr: 1.25, textAlign: 'left', borderTop: 1, borderColor: 'divider' }, '& thead th, & thead td': { border: 0, fontSize: 12 } }}>
         <thead><tr><td/>{columns.map(({ name }) => <th key={name} scope="col">{name}</th>)}</tr></thead>
         <tbody>
-          {generalRows.map(({ key, label, detail, options, except, separate }) => <tr key={key}>
+          {generalRows.map(({ key, label, detail, options, except, console: only, separate }) => <tr key={key}>
             <Box component="th" scope="row" sx={{ width: '26%' }}>
               <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{label}</Typography>
               <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 400 }}>{detail}</Typography>
             </Box>
             {columns.map(({ id, name, inherit }) => {
-              if (id && id === except) return <td key={name}><Typography variant="caption" sx={{ pl: 1.75, color: 'text.secondary' }}>Não se aplica</Typography></td>;
+              if (only ? id !== only : id && id === except) return <td key={name}><Typography variant="caption" sx={{ pl: 1.75, color: 'text.secondary' }}>Não se aplica</Typography></td>;
               const choices = (id ? settings.consoleGeneral[id] : settings.general) ?? noChoices;
               return <td key={name}>
                 <TextField select fullWidth size="small" disabled={disabled} value={String(choices[key])}
@@ -65,7 +67,7 @@ export function GeneralCard({ settings, disabled, run, desktop }: { settings: Se
                     const value = options.find(option => String(option.value) === event.target.value)?.value ?? null;
                     run(() => desktop!.setGeneral(id, { ...choices, [key]: value }));
                   }}>
-                  <MenuItem value="null">{id && id === separate ? 'Padrão do emulador' : inherit}</MenuItem>
+                  <MenuItem value="null">{id && (id === separate || id === only) ? 'Padrão do emulador' : inherit}</MenuItem>
                   {options.map(option => <MenuItem key={String(option.value)} value={String(option.value)}>{option.label}</MenuItem>)}
                 </TextField>
               </td>;

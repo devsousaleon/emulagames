@@ -16,6 +16,7 @@ internal sealed record GeneralChoices
     public const int MaximumVolume = 200;
     // Percentages of the original resolution and samples of the filter. Zero keeps the filter of the game.
     private static readonly int[] Resolutions = [100, 150, 200, 300, 400], Filters = [0, 2, 4, 8, 16];
+    private static readonly string[] ScreenFilters = ["none", "curved", "flat", "smooth"];
 
     public int? Volume { get; init; }
     public bool? Muted { get; init; }
@@ -29,12 +30,15 @@ internal sealed record GeneralChoices
     public bool? Sharpen { get; init; }
     public bool? ShowFps { get; init; }
 
+    // Only the Super Nintendo has these: a television with a curved or a flat screen, or smooth outlines.
+    public string? ScreenFilter { get; init; }
+
     // The choices of another level replace the empty ones.
     public GeneralChoices Or(GeneralChoices other) => new()
     {
         Volume = Volume ?? other.Volume, Muted = Muted ?? other.Muted, Stretch = Stretch ?? other.Stretch, Vsync = Vsync ?? other.Vsync,
         PauseUnfocused = PauseUnfocused ?? other.PauseUnfocused, Resolution = Resolution ?? other.Resolution, TextureFilter = TextureFilter ?? other.TextureFilter,
-        Sharpen = Sharpen ?? other.Sharpen, ShowFps = ShowFps ?? other.ShowFps,
+        Sharpen = Sharpen ?? other.Sharpen, ShowFps = ShowFps ?? other.ShowFps, ScreenFilter = ScreenFilter ?? other.ScreenFilter,
     };
 
     // Discards only the values that no emulator accepts.
@@ -43,6 +47,7 @@ internal sealed record GeneralChoices
         Volume = Volume is >= 0 and <= MaximumVolume ? Volume : null,
         Resolution = Resolution is { } resolution && Resolutions.Contains(resolution) ? Resolution : null,
         TextureFilter = TextureFilter is { } filter && Filters.Contains(filter) ? TextureFilter : null,
+        ScreenFilter = ScreenFilters.Contains(ScreenFilter) ? ScreenFilter : null,
     };
 }
 

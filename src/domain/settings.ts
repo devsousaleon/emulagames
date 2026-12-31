@@ -26,9 +26,11 @@ export interface GeneralChoices {
   textureFilter: number | null;
   showFps: boolean | null;
   sharpen: boolean | null;
+  /** Only the Super Nintendo has this one. */
+  screenFilter: 'none' | 'curved' | 'flat' | 'smooth' | null;
 }
 
-export const noChoices: GeneralChoices = { volume: null, muted: null, stretch: null, vsync: null, pauseUnfocused: null, resolution: null, textureFilter: null, showFps: null, sharpen: null };
+export const noChoices: GeneralChoices = { volume: null, muted: null, stretch: null, vsync: null, pauseUnfocused: null, resolution: null, textureFilter: null, showFps: null, sharpen: null, screenFilter: null };
 
 /** What a game uses when it has no choice of its own. */
 export function consoleChoices(settings: Settings, console: ConsoleId): GeneralChoices {

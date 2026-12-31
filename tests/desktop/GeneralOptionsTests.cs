@@ -31,6 +31,16 @@ public sealed class GeneralOptionsTests : IDisposable
     }
 
     [Fact]
+    public void O_filtro_de_tela_so_aceita_os_que_acompanham_o_ares()
+    {
+        Assert.Equal("curved", new GeneralChoices { ScreenFilter = "curved" }.Valid().ScreenFilter);
+        Assert.Null(new GeneralChoices { ScreenFilter = @"C:\outro.slangp" }.Valid().ScreenFilter);
+        var settings = new Settings().WithGeneral(Platforms.Snes, new() { ScreenFilter = "flat" }).WithGeneral(Platforms.Snes, new() { ScreenFilter = "none" }, "a");
+        Assert.Equal("none", settings.Choices(Platforms.Snes, "a").ScreenFilter);
+        Assert.Equal("flat", settings.Choices(Platforms.Snes, "b").ScreenFilter);
+    }
+
+    [Fact]
     public void O_filtro_de_texturas_do_PS3_precisa_de_uma_escolha_propria()
     {
         var settings = new Settings().WithGeneral(null, new() { Resolution = 200, TextureFilter = 16 });

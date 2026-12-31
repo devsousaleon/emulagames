@@ -11,6 +11,15 @@ internal static class Ares
 
     private static string Folder(string data, string name) => Path.Combine(data, "ares", name).Replace('\\', '/') + "/";
 
+    private static string? Filter(string? choice) => choice switch
+    {
+        "none" => "None",
+        "curved" => "crt/crt-geom.slangp",
+        "flat" => "crt/crt-easymode.slangp",
+        "smooth" => "edge-smoothing/xbr/xbr-lv2.slangp",
+        _ => null,
+    };
+
     // ZSNES kept the save next to the ROM or in its own profile, with the same contents.
     private static void ImportSave(string data, string gamePath)
     {
@@ -41,6 +50,10 @@ internal static class Ares
         // ares returns to the values of its own file when it closes.
         foreach (var item in GeneralOptions.Wanted(Platforms.Snes, choices)) overrides[item.Key] = item.Value;
         foreach (var item in HotkeyOptions.ForAres(settings, Files.ReadOptional(file, Files.Utf8) ?? "")) overrides[item.Key] = item.Value;
+
+        // Outside a game, ares looks for the filter in its own folder.
+        if (gamePath is not null && Filter(choices.ScreenFilter) is { } filter)
+            overrides["Video/Shader"] = filter == "None" ? filter : Paths.Directory(program).Replace('\\', '/') + "/Shaders/" + filter;
 
         string[] arguments = ["--settings-file", file, .. overrides.SelectMany(item => new[] { "--setting", item.Key + "=" + item.Value })];
         if (gamePath is not null)

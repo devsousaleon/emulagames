@@ -15,21 +15,26 @@ const pcsx2 = {
   required: ['pcsx2-qt.exe', 'qt.conf', 'QtPlugins/platforms/qwindows.dll', 'resources/GameIndex.yaml', 'docs/GPL.html', 'docs/ThirdPartyLicenses.html'],
 };
 
-// ares is only used for the Super Nintendo, so the image filters and the data of the other systems stay out.
+// ares is only used for the Super Nintendo, so the data of the other systems stay out. The filters are the ones that EmulaGames offers.
+// The last number of the version changes with the list of files, because EmulaGames installs each version once.
 const ares = {
   name: 'ares',
-  version: '148',
+  version: '148-1',
   url: 'https://github.com/ares-emulator/ares/releases/download/v148/ares-windows-x64.zip',
   sha256: 'fa97958e1d359e3fe254353f87b6508f2762a959d7eb264c69965ad002037298',
   folder: 'ares-v148',
-  include: ['ares.exe', 'SDL3.dll', 'Database/Super Famicom.bml', 'Database/Super Famicom Boards.bml'],
+  include: ['ares.exe', 'SDL3.dll', 'Database/Super Famicom.bml', 'Database/Super Famicom Boards.bml', 'librashader.dll',
+    'Shaders/crt/crt-geom.slangp', 'Shaders/crt/shaders/crt-geom.slang', 'Shaders/crt/crt-easymode.slangp', 'Shaders/crt/shaders/crt-easymode.slang',
+    'Shaders/edge-smoothing/xbr/xbr-lv2.slangp', 'Shaders/edge-smoothing/xbr/shaders/xbr-lv2-multipass/xbr-lv2-pass0.slang',
+    'Shaders/edge-smoothing/xbr/shaders/xbr-lv2-multipass/xbr-lv2-pass1.slang',
+    ...['linearize', 'b-spline-x', 'b-spline-y', 'delinearize'].map(name => 'Shaders/edge-smoothing/xbr/shaders/support/' + name + '.slang')],
   // The official package does not have the license, which must accompany the program.
   license: {
     file: 'LICENSE.txt',
     url: 'https://raw.githubusercontent.com/ares-emulator/ares/v148/LICENSE',
     sha256: 'a1053dec5f15ee7c851abf7716634344b9d5740b414bf5893802f9910fdc7a97',
   },
-  required: ['ares.exe', 'SDL3.dll', 'Database/Super Famicom.bml', 'LICENSE.txt'],
+  required: ['ares.exe', 'SDL3.dll', 'Database/Super Famicom.bml', 'librashader.dll', 'LICENSE.txt'],
 };
 
 // The last part of the version is the revision of the source code, which the program links to.
