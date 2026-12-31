@@ -72,6 +72,8 @@ internal sealed class DesktopActions
         On("saveControls", SaveControls);
         On("installPs3Firmware", _ => InstallPs3Firmware());
         On("openPs3FirmwarePage", _ => shell.OpenPage(Ps3FirmwarePage));
+        actions["backupSaves"] = async _ => await BackupSaves();
+        actions["restoreSaves"] = async _ => await RestoreSaves();
         On("addDirectory", args => AddDirectory(Text(args, 0)));
         On("removeDirectory", args => RemoveDirectory(Text(args, 0), Text(args, 1)));
         On("choosePcExecutable", args => ChoosePcExecutable(Text(args, 0)));
@@ -198,6 +200,30 @@ internal sealed class DesktopActions
         }));
         await library.Refresh();
     }
+
+    // Without a choice of the user, there is no result.
+    private async Task<SaveBackupResult?> BackupSaves()
+    {
+        if (window.PickFolder("Selecionar onde guardar o backup dos saves", Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)) is not { } folder) return null;
+        var settings = state.Settings;
+        var file = Path.Combine(folder, "Saves do EmulaGames " + DateTime.Now.ToString("yyyy-MM-dd HH'h'mm") + ".zip");
+        SaveBackupResult? result = null;
+        await sessions.Reserve(() => Task.Run(() => result = SaveBackup.Create(userData, SavesPs3Folder(settings), file)));
+        return result ?? throw new InvalidOperationException("Ainda não há saves para guardar.");
+    }
+
+    private async Task<SaveBackupResult?> RestoreSaves()
+    {
+        if (sessions.Active) throw new InvalidOperationException("Encerre a sessão atual para restaurar os saves.");
+        if (window.PickFile("Selecionar o backup dos saves", Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Backup dos saves", ["zip"]) is not { } file) return null;
+        var settings = state.Settings;
+        SaveBackupResult? result = null;
+        await sessions.Reserve(() => Task.Run(() => result = SaveBackup.Restore(userData, SavesPs3Folder(settings), file)));
+        return result;
+    }
+
+    // Without an RPCS3, the saves of the PS3 stay where the bundled one would look for them.
+    private string SavesPs3Folder(Settings settings) => Rpcs3.Folder(settings, userData, settings.UsesBundled(Platforms.Ps3, state.Bundled) || !File.Exists(settings.Ps3Executable));
 
     private async Task SetGeneral(JsonElement args)
     {

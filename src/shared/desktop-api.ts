@@ -21,6 +21,11 @@ export interface Snapshot {
   updateTokenSaved: boolean;
 }
 
+export interface SaveBackupResult {
+  file: string;
+  consoles: ConsoleId[];
+}
+
 export interface DesktopApi {
   snapshot(): Promise<Snapshot>;
   refresh(): Promise<void>;
@@ -38,6 +43,10 @@ export interface DesktopApi {
   /** Asks for the file and only ends when the firmware is ready. */
   installPs3Firmware(): Promise<void>;
   openPs3FirmwarePage(): Promise<void>;
+  /** Without a result, the user gave up the choice of the place. */
+  backupSaves(): Promise<SaveBackupResult | null>;
+  /** The result has the file with the saves that were replaced. */
+  restoreSaves(): Promise<SaveBackupResult | null>;
   addDirectory(platform: PlatformId): Promise<void>;
   removeDirectory(platform: PlatformId, directory: string): Promise<void>;
   choosePcExecutable(gameId: string): Promise<void>;
