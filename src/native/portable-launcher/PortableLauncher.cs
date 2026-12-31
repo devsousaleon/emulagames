@@ -188,7 +188,6 @@ internal static class PortableLauncher
     // Who opens this file after an installation goes to the installed version, unless it is older.
     private static bool OpenInstalled()
     {
-        if (!String.IsNullOrEmpty(Environment.GetEnvironmentVariable("ARCADE_DATA_DIR"))) return false;
         try
         {
             Version installed = Installer.InstalledVersion();
